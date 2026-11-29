@@ -8,7 +8,14 @@ The library holds everything about sources, parts, cuts and texts. Its views are
   "Hide no text found" is on by default.
 - **Series** (and **Places**): one series or place, like a folder. The Sources | Cuts | Texts switch in the
   bar changes what it shows of that series (its texts too); the title says both. Sources, Cuts and Texts on the left show
-  the whole library again, as does the × on the yellow chip.
+  the whole library again, as does the × on the yellow chip. Right-click a series for **Rename…** (only the
+  name changes: the files stay as they are, and new scans with the old name still come into it) and
+  **Move to Trash…** (all its sources, with their cuts and texts, go to the Trash).
+- **To check** and **Inbox**: the two real folders left. To check lists scans that need a look; Inbox shows
+  scans that have arrived and not yet been filed.
+
+There is no folder tree: sources and cuts are browsed by series and place, as in Eagle. An old address such
+as a folder of originals or cuts (a saved tab, the end of a scan) opens its series in the library.
 
 The panel on the right shows where a file belongs: its source, its parts, their cuts and texts.
 
@@ -60,7 +67,7 @@ inbox is always watched, also with the studio closed; scans made from the studio
 
 ## Trash
 
-**Move to Trash** (on a source, or on a cut) takes it out of every view: a source goes with its cuts; a
+**Move to Trash** (on a source, a cut, or a whole series) takes it out of every view: a source goes with its cuts; a
 cut's part stops being cut until it comes back. **Library › Trash** lists everything there: **Put back**
 returns it exactly where it was. The Trash empties by itself after the days set in Settings (every
 three months to start); only then is anything deleted for good. **Empty Trash** and **Delete now** do

@@ -184,11 +184,13 @@ class Library:
         # la serie con questo nome (creata se non c'e'); None per nessuna serie
         if not name:
             return None
-        r = self.db.execute('SELECT id FROM series WHERE name = ?', (name,)).fetchone()
+        # prima la chiave d'arrivo (una serie rinominata riceve ancora le sue scansioni), poi il nome
+        r = self.db.execute('SELECT id FROM series WHERE batch = ?', (name,)).fetchone() or \
+            self.db.execute('SELECT id FROM series WHERE name = ?', (name,)).fetchone()
         if r:
             return r[0]
         u = new_uuid()
-        cur = self.db.execute('INSERT INTO series (uuid, name, created_at) VALUES (?, ?, ?)', (u, name, now()))
+        cur = self.db.execute('INSERT INTO series (uuid, name, batch, created_at) VALUES (?, ?, ?, ?)', (u, name, name, now()))
         self.db.commit()
         self.log('create', 'series', u, name=name)
         return cur.lastrowid
@@ -355,6 +357,12 @@ DROP INDEX IF EXISTS cut_path; CREATE INDEX cut_path ON cut(path, id);''')
                                   'CREATE INDEX IF NOT EXISTS item_object ON item(object_id, object_position);')
             self.db.commit()
             self.log('migrate', 'library', self.meta('uuid'), added='objects (item.object_id, side)')
+        # serie: la chiave d'arrivo separata dal nome (rinominare una serie cambia solo il nome)
+        if 'batch' not in {r[1] for r in self.db.execute('PRAGMA table_info(series)')}:
+            self.db.executescript('ALTER TABLE series ADD COLUMN batch TEXT COLLATE NOCASE; UPDATE series SET batch = name;')
+            self.db.commit()
+            self.log('migrate', 'library', self.meta('uuid'), added='series.batch')
+        self.db.execute('CREATE INDEX IF NOT EXISTS series_batch ON series(batch)')
         if self.meta('schema_version') != str(SCHEMA_VERSION):
             with self.db:
                 self.db.execute("INSERT OR REPLACE INTO meta VALUES ('schema_version', ?)", (str(SCHEMA_VERSION),))

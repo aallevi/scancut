@@ -47,8 +47,8 @@ The files are copied byte for byte, never over another file.
 Anything put in the scans folder's **inbox** is filed by the scan agent: moved into the sources
 (never lost, never overwritten; identical repeats are dropped) and grouped into a **series** by
 its name ("sketchbook 4.png" belongs to "sketchbook"). Photos, AirDrop, downloads: any image works.
-Where you drop decides the context: on a series (in the sidebar, its folder under Scans, or while that
-series is open) the file is named "<series> <next number>" and enters that series, like a scan; its
+Where you drop decides the context: on a series (in the sidebar, or while that
+series is open) the file is named like that series's scans, with the next number, and enters it; its
 original name is kept in the arrival record. On a place, the new sources are kept in that place.
 Anywhere else, the file keeps its name.
 

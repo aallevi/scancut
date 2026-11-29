@@ -42,6 +42,7 @@ CREATE TABLE series (
   id         INTEGER PRIMARY KEY,
   uuid       TEXT NOT NULL UNIQUE,
   name       TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  batch      TEXT COLLATE NOCASE,             -- la chiave con cui arrivano i file (nome della scansione meno il numero): il nome si cambia, questa no
   notes      TEXT,
   created_at TEXT NOT NULL
 ) STRICT;

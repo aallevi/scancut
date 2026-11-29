@@ -995,12 +995,12 @@ const ICON_TOP = { originals: I.pics, cut: I.cut, failed: I.warn, inbox: I.inbox
 function renderNav() { renderNavTree(); updateJobBadge(); }
 function renderNavTree() {
   const nav = $('#nav'); nav.innerHTML = '';
-  const node = (label, icon, key, { count, kids, onclick, sel } = {}) => {
+  const node = (label, icon, key, { count, kids, onclick, sel, more } = {}) => {
     const wrap = h('div', { class: S.open.has(key) ? 'open' : '' });
     const loc = key.startsWith('v:') ? 'view:' + key.slice(2) : /^(series|place):/.test(key) ? key : 'dir:' + key;
     const row = h('div', { class: 'node' + (sel ? ' sel' : ''), 'data-key': key, onclick: e => (wantsTab(e) && key !== 'v:settings' ? newTab(loc, e) : onclick?.(e)), ondblclick: () => kids && toggle(),
       onauxclick: e => { if (e.button === 1 && key !== 'v:settings') { e.preventDefault(); newTab(loc, e); } },
-      oncontextmenu: key === 'v:settings' ? null : e => { e.preventDefault(); tabMenu(row, loc, onclick); } },
+      oncontextmenu: key === 'v:settings' ? null : e => { e.preventDefault(); tabMenu(row, loc, onclick, more || []); } },
       h('span', { class: 'tw', onclick: e => { e.stopPropagation(); toggle(); } }, kids?.length ? (S.open.has(key) ? '◢' : '▷') : ''),
       svg(icon), h('span', {}, label), count != null ? h('span', { class: 'count', id: key === 'v:jobs' ? 'jobcount' : null }, count) : null);
     function toggle() { S.open.has(key) ? S.open.delete(key) : S.open.add(key); renderNav(); }
@@ -1008,27 +1008,28 @@ function renderNavTree() {
     if (kids?.length) wrap.append(h('div', { class: 'kids', style: { paddingLeft: '14px' } }, kids));
     return wrap;
   };
-  const tree = h('div', { class: 'tree' });
   queueMicrotask(() => $$('#nav h4').forEach(x => { const key = 'n:' + x.textContent; x.classList.toggle('shut', SHUT.has(key)); x.onclick = () => shutToggle(key, x); }));
-  for (const t of S.tree) {
-    const label = { originals: 'Sources', cut: 'Cuts', failed: 'To check', inbox: 'Inbox' }[t.name];
-    tree.append(node(label, ICON_TOP[t.name], t.rel, {
-      count: t.count || null, sel: S.view === 'gallery' && S.dir === t.rel, onclick: () => openDir(t.rel),
-      kids: t.children.map(c => node(c.name, I.folder, c.rel, { count: c.count, sel: (S.view === 'gallery' || S.view === 'editor') && S.dir === c.rel, onclick: () => openDir(c.rel) })),
-    }));
-  }
+  // le cartelle non sono la struttura: fonti e tagli si guardano per serie e per posto; restano due cartelle vere,
+  // le scansioni da guardare (To check) e quelle appena arrivate (Inbox, finche' l'agente non le archivia)
+  const top = n => (S.tree || []).find(t => t.name === n);
+  const folderNode = (n, label, always) => {
+    const t = top(n);
+    return t && (always || t.count) ? [node(label, ICON_TOP[n], t.rel, { count: t.count || null, sel: (S.view === 'gallery' || S.view === 'editor') && (S.dir || '').split('/')[0] === n, onclick: () => openDir(t.rel) })] : [];
+  };
   nav.append(h('h4', {}, 'Library'), h('div', { class: 'tree' },
       node('Sources', I.pics, 'v:library', { sel: S.view === 'library' && LIB.mode === 'objects', onclick: () => libMode('objects') }),
       node('Cuts', I.cut, 'v:library-cutouts', { sel: S.view === 'library' && LIB.mode === 'cutouts', onclick: () => libMode('cutouts') }),
       node('Texts', I.text, 'v:library-texts', { sel: S.view === 'library' && LIB.mode === 'texts', onclick: () => libMode('texts') }),
+      ...folderNode('failed', 'To check', true), ...folderNode('inbox', 'Inbox'),
       node('Trash', I.trash, 'v:library-trash', { count: LIB.trashN || null, sel: S.view === 'library' && LIB.mode === 'trash', onclick: () => libMode('trash') })),
     // le serie vengono dal catalogo (non dalle cartelle)
     ...((LIB.seriesList || []).length ? [h('h4', {}, 'Series')] : []),
     ...((LIB.seriesList || []).length ? [h('div', { class: 'tree' }, ...LIB.seriesList.filter(x => x.items).map(x =>
       node(x.name || 'No series', I.folder, 'series:' + (x.uuid || 'none'), { count: x.items, sel: S.view === 'library' && LIB.series === (x.uuid || 'none'),
-        onclick: () => openLib('series', x.uuid || 'none') })))] : []),
+        onclick: () => openLib('series', x.uuid || 'none'),
+        more: x.uuid ? [{ label: 'Rename…', do: () => renameSeriesDialog(x) }, { label: 'Move to Trash…', do: () => trashSeries(x) }] : [] })))] : []),
     h('h4', {}, 'Places'), placeTree(node),
-    h('h4', {}, 'Scans'), tree, h('h4', {}, 'Studio'), h('div', { class: 'tree' },
+    h('h4', {}, 'Studio'), h('div', { class: 'tree' },
     node('Jobs', I.jobs, 'v:jobs', { sel: S.view === 'jobs', onclick: () => go('jobs'), count: '' }),
     node('Scanners', I.scanner, 'v:scanners', { sel: S.view === 'scanners', onclick: () => go('scanners') }),
     node('Scripts', I.script, 'v:scripts', { sel: S.view === 'scripts', onclick: () => go('scripts') }),
@@ -1065,7 +1066,46 @@ async function useRemembered(rel) {
   status(`${m.batch}: ${e.name}${m.params?.prompt ? ` “${m.params.prompt}”` : ''}, as in your last cut of this series`);
   renderSide(); if (S.view === 'editor') renderOptions();
 }
+// una serie dal nome della sua cartella (la chiave d'arrivo: una serie rinominata la tiene)
+const seriesOfBatch = b => b && (LIB.seriesList || []).find(x => x.uuid && (x.batch || x.name || '').toLowerCase() === b.toLowerCase());
+async function seriesListFresh() { LIB.seriesList = await api.get('library/series').catch(() => LIB.seriesList || []); return LIB.seriesList; }
+// originals/<serie> e cut/<serie> (indirizzi di prima, schede salvate, dopo una scansione): la serie nella libreria
+async function openFolderAsLib(topName, batch) {
+  if (!LIB.seriesList || (batch && !seriesOfBatch(batch))) await seriesListFresh();
+  const x = seriesOfBatch(batch);
+  LIB.mode = topName === 'cut' ? 'cutouts' : 'objects'; store('libmode', LIB.mode);
+  LIB.cut = null; LIB.picks = new Set(); LIB.anchor = null; LIB.place = null; LIB.series = x ? x.uuid : null;
+  if (x && topName === 'originals') useRemembered('originals/' + batch);
+  await go('library', x ? 'series:' + x.uuid : 'view:library'); renderNav();
+}
+function renameSeriesDialog(x) {
+  // cambia solo il nome: i file restano dove sono, le scansioni nuove con il nome di prima arrivano ancora qui
+  const inp = h('input', { class: 'f', value: x.name || '', style: { width: '100%' }, onkeydown: e => { if (e.key === 'Enter') back.querySelector('.foot .default')?.click(); } });
+  const err = h('div', { class: 'small', style: { color: '#c00', minHeight: '1.3em', marginTop: '4px' } });
+  const back = dialog('Rename series', x.name, h('div', { style: { width: '440px', lineHeight: 1.5 } }, inp, err,
+    h('div', { class: 'small muted' }, `Only the name changes: the files stay as they are, and new scans named “${x.batch || x.name} 1, 2…” still come into this series.`)),
+    [['Rename', async () => {
+      const r = await api.post('library/series/rename', { uuid: x.uuid, name: inp.value }).catch(e => ({ error: e.message }));
+      if (r.error) { err.textContent = r.error; return false; }
+      status(`Series “${x.name}” is now “${r.name}”`);
+      await seriesListFresh(); renderNav(); renderTabs(); if (S.view === 'library') renderLibrary(); else updateNavbar();
+    }, true], ['Cancel', () => true]]);
+  setTimeout(() => { inp.focus(); inp.select(); }, 0);
+}
+async function trashSeries(x) {
+  // come togliere una cartella: le sue fonti, con i loro tagli, nel cestino della libreria (si rimettono da li')
+  const v = await choose('Move to Trash', `Move the series “${x.name}” to the Trash?`,
+    `Its ${x.items} source(s) go to the library Trash with their cuts and texts. You can put them back from the Trash until it empties itself (Settings › Library).`,
+    [['trash', 'Move to Trash', true], [null, 'Cancel']]);
+  if (v !== 'trash') return;
+  const r = await api.post('library/series/trash', { uuid: x.uuid }).catch(e => ({ error: e.message }));
+  status(r.error || `${r.trashed} source(s) of “${x.name}” moved to the Trash`);
+  if (LIB.series === x.uuid) LIB.series = null;
+  await seriesListFresh(); renderNav(); if (S.view === 'library') renderLibrary();
+}
 async function openDir(rel) {
+  const m = /^(originals|cut)(?:\/([^/]+))?\/?$/.exec(rel || '');
+  if (m) return openFolderAsLib(m[1], m[2]);
   remember('dir:' + rel);
   if (/^originals\/[^/]+/.test(rel)) useRemembered(rel);
   S.dir = rel; S.sel.clear(); S.anchor = null;
@@ -1232,6 +1272,17 @@ function addressBar(dir, file, right, extra) {
   if (dir == null) {
     box.append(seg('Studio', null, 'last'));
     if (right) box.append(h('span', { class: 'addr-chev dim' }, '▸'), seg(right, null, 'last'));
+  } else if (/^(originals|cut)(\/|$)/.test(dir)) {
+    const [topName, batch] = dir.split('/'), mode = topName === 'cut' ? 'cutouts' : 'objects', x = seriesOfBatch(batch);
+    const sChev = h('span', { class: 'addr-chev', title: 'Series' }, '▸');
+    sChev.addEventListener('click', e => {
+      e.stopPropagation();
+      const l = (LIB.seriesList || []).filter(s => s.uuid && s.items);
+      menu(sChev, l.length ? l.map(s => ({ label: `${s.name}  (${s.items})`, do: () => openFolderAsLib(topName, s.batch || s.name) })) : [{ label: 'No series', disabled: true }]);
+    });
+    box.append(seg('Library', () => libMode(mode)), h('span', { class: 'addr-chev dim' }, '▸'), seg(LIB_MODE_NAMES[mode], () => libMode(mode)), sChev);
+    if (batch) box.append(seg(x ? x.name : batch, () => openFolderAsLib(topName, batch), file ? '' : 'last'), h('span', { class: 'addr-chev dim' }, '▸'));
+    if (file) box.append(seg(file, null, 'last'));
   } else {
     box.append(seg('Scans', () => openDir('originals')), chev(''));
     const parts = dir.split('/').filter(Boolean);
@@ -3958,7 +4009,7 @@ $$('.caption [data-win]').forEach(el => el.addEventListener('click', () => {
 function dropTarget(e) {
   const node = e.target.closest?.('.node');
   const key = node?.dataset?.key || '';
-  const seriesName = u => (LIB.seriesList || []).find(x => (x.uuid || 'none') === u)?.name || null;
+  const seriesName = u => { const x = (LIB.seriesList || []).find(x => (x.uuid || 'none') === u); return x ? x.batch || x.name : null; };
   const placeName = u => (LIB.places || []).find(p => p.uuid === u)?.name || null;
   if (key === 'v:library-cutouts' || key === 'cut' || key.startsWith('cut/')) return { to: 'cuts' };
   if (key.startsWith('series:')) return { to: 'sources', series: seriesName(key.slice(7)) };
@@ -4067,7 +4118,7 @@ async function it8Reminder() {
 (async function init() {
   renderCmdbar(); renderNavbar();
   const [t, engines, settings] = await Promise.all([api.get('tree'), api.get('engines'), api.get('settings')]);
-  libPlaces().then(renderNav);
+  libPlaces().then(renderNav); seriesListFresh().then(renderNav);
   api.get('ping').then(p => { S.version = p.version; renderNav(); }).catch(() => {});
   S.root = t.root; S.tree = t.tree; S.engines = engines; S.settings = settings;
   renderNav();
@@ -4087,5 +4138,5 @@ async function it8Reminder() {
   goLoc(loc).catch(() => openDir('originals'));
   pollJobs();
   setTimeout(it8Reminder, 2500);
-  setInterval(async () => { const t = await api.get('tree').catch(() => null); if (t && JSON.stringify(t.tree) !== JSON.stringify(S.tree)) { S.tree = t.tree; renderNav(); if (S.view === 'gallery') refreshItems(); } }, 5000);
+  setInterval(async () => { const t = await api.get('tree').catch(() => null); if (t && JSON.stringify(t.tree) !== JSON.stringify(S.tree)) { S.tree = t.tree; await seriesListFresh(); renderNav(); if (S.view === 'gallery') refreshItems(); } }, 5000);
 })();

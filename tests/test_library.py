@@ -559,6 +559,36 @@ class BridgeTest(unittest.TestCase):
         finally:
             shutil.rmtree(out, ignore_errors=True)
 
+    def test_a_series_is_renamed_and_removed_like_a_folder(self):
+        # rinominare una serie cambia solo il nome: i file restano, una scansione nuova della stessa cartella arriva
+        # ancora li'; un nome gia' preso si rifiuta; togliere la serie porta fonti e tagli nel cestino, e tornano
+        from studio.library import bridge
+        from studio import core
+        lib = bridge.library()
+        bridge.import_root(lib)
+        card = next(x for x in bridge.series_list(lib) if x['name'] == 'card')
+        self.assertEqual(card['batch'], 'card')
+        bridge.rename_series(lib, card['uuid'], '  Grey   card ')
+        self.assertEqual([x['name'] for x in bridge.series_list(lib) if x['uuid'] == card['uuid']], ['Grey card'])
+        self.assertTrue(os.path.exists(core.abspath(self.rel)))                       # niente si sposta
+        fake_scan(core.abspath('originals/card/card 2.png'), sheets=[(0.5, 0.5, 80, 120, 0, (250, 250, 248))])
+        bridge.import_root(lib)
+        self.assertEqual([x['items'] for x in bridge.series_list(lib) if x['uuid'] == card['uuid']], [2])
+        self.assertEqual(lib.series('card'), lib.series('Grey card'))
+        lib.series('other')
+        with self.assertRaises(ValueError):
+            bridge.rename_series(lib, card['uuid'], 'OTHER')
+        with self.assertRaises(ValueError):
+            bridge.rename_series(lib, card['uuid'], 'a/b')
+        n = bridge.trash_series(lib, card['uuid'])
+        self.assertGreaterEqual(n, 1)
+        self.assertFalse(os.path.exists(core.abspath(self.rel)))                      # nel cestino, non cancellata
+        self.assertFalse([x for x in bridge.series_list(lib) if x['uuid'] == card['uuid'] and x['items']])
+        for t in bridge.trash_list(lib):
+            bridge.restore(lib, t['uuid'])
+        self.assertTrue(os.path.exists(core.abspath(self.rel)))
+        self.assertEqual([x['items'] for x in bridge.series_list(lib) if x['uuid'] == card['uuid']], [n])
+
     def test_text_is_never_written_into_a_scan(self):
         # i tagli si', una scansione mai (nemmeno nei metadati): cosi' erano cambiate tre fonti
         from studio import core

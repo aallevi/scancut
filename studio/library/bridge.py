@@ -2183,9 +2183,37 @@ def _supersede(lib, path, why):
 
 def series_list(lib):
     return [dict(r) for r in lib.db.execute(
-        "SELECT s.uuid, s.name, s.notes, COUNT(i.id) AS items FROM series s LEFT JOIN item i ON i.series_id = s.id AND i.trashed_at IS NULL AND i.kind != 'part' "
+        "SELECT s.uuid, s.name, s.batch, s.notes, COUNT(i.id) AS items FROM series s LEFT JOIN item i ON i.series_id = s.id AND i.trashed_at IS NULL AND i.kind != 'part' "
         'GROUP BY s.id ORDER BY s.name COLLATE NOCASE')] + [{'uuid': None, 'name': None, 'items': lib.db.execute(
         "SELECT COUNT(*) FROM item WHERE series_id IS NULL AND trashed_at IS NULL AND kind != 'part'").fetchone()[0]}]
+
+
+def rename_series(lib, uuid, name):
+    # cambia solo il nome: i file restano dove sono, e le scansioni nuove con la vecchia chiave arrivano ancora qui
+    name = ' '.join(str(name or '').split())
+    if not name or '/' in name or name.startswith('.'):
+        raise ValueError('a series needs a name (no “/”, not starting with a dot)')
+    s = lib.db.execute('SELECT id, name FROM series WHERE uuid = ?', (uuid,)).fetchone()
+    if not s:
+        raise ValueError('no such series')
+    if lib.db.execute('SELECT 1 FROM series WHERE id != ? AND (name = ? OR batch = ?)', (s['id'], name, name)).fetchone():
+        raise ValueError(f'there is already a series called “{name}”')
+    with lib.db:
+        lib.db.execute('UPDATE series SET name = ? WHERE id = ?', (name, s['id']))
+    lib.log('rename', 'series', uuid, before=s['name'], after=name)
+    schedule_journal()
+    return {'uuid': uuid, 'name': name}
+
+
+def trash_series(lib, uuid):
+    # togliere una serie (una cartella di prima): le sue fonti, con i loro tagli, nel cestino della libreria
+    # (si rimettono una per una, si svuota da solo dopo i giorni scelti); la serie resta, vuota e nascosta
+    if uuid == 'none':
+        rows = lib.db.execute("SELECT uuid FROM item WHERE series_id IS NULL AND trashed_at IS NULL AND kind != 'part'").fetchall()
+    else:
+        rows = lib.db.execute("SELECT i.uuid FROM item i JOIN series s ON s.id = i.series_id WHERE s.uuid = ? AND i.trashed_at IS NULL "
+                              "AND i.kind != 'part'", (uuid,)).fetchall()
+    return trash(lib, [r[0] for r in rows])
 
 
 # ---------------------------------------------------------------- dove sta un file nella libreria

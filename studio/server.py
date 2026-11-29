@@ -1162,6 +1162,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send({'folders': imports.set_folders(bridge.library(), b.get('folders') or [])})
             except ValueError as e:
                 return self.send({'error': str(e)}, code=400)
+        if path == 'library/series/rename':
+            try:
+                return self.send(bridge.rename_series(bridge.library(), b.get('uuid'), b.get('name')))
+            except ValueError as e:
+                return self.send({'error': str(e)}, code=400)
+        if path == 'library/series/trash':
+            # una serie (una cartella di prima) nel cestino della libreria: fonti e tagli, si rimettono da li'
+            return self.send({'trashed': bridge.trash_series(bridge.library(), b.get('uuid'))})
         if path == 'library/cut_area':
             # un riquadro letto su un taglio: un'area della sua parte, sulla scansione
             lib = bridge.library(create=False)
