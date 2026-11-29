@@ -20,7 +20,10 @@ as a folder of originals or cuts (a saved tab, the end of a scan) opens its seri
 The panel on the right shows where a file belongs: its source, its parts, their cuts and texts.
 
 **Show in the library** (in the Text pane, or "its source" links) opens the source in its series, selected and
-lit with a yellow glow until you click or press a key.
+lit with a yellow glow until you click or press a key. The same glow marks where you land from a text: a text in
+Texts (or its cut's thumbnail), a search result, a reading in Jobs, Open in the text reader, a cut's "Open its source".
+Its block in the Text pane, its rectangle side by side and its part or area on the scan light up; with ⌘-click the tab
+behind lights up when you go to it.
 
 ## Many cuts at once
 

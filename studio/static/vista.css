@@ -583,6 +583,10 @@ html.native .window { overflow: hidden; }
 .textpane .tarea .tbh small { margin-left: 4px; }
 .libfilter { display: block; margin-bottom: 2px; }
 .libregion.hilite { background: var(--sel-bg); box-shadow: inset 0 0 0 1px var(--sel-border); }
+/* lo stesso vetro giallo nel pannello del testo e fra le zone della libreria */
+.tblock.reveal, .tarea.reveal, .libregion.reveal { border-radius: 8px; outline: 2px solid #d9a800; outline-offset: 1px;
+  background: linear-gradient(180deg, rgba(255,252,225,.97) 0%, rgba(255,238,150,.85) 48%, rgba(255,222,90,.7) 52%, rgba(255,236,150,.85) 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.95), 0 0 12px 3px rgba(255,196,0,.5); animation: reveal-glow 1.1s ease-in-out 3; }
 .wcuts { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; } .wcuts img { width: 52px; height: 52px; object-fit: contain; border: 1px solid #d5dfe9; cursor: pointer; }
 .pic.mosaic { display: grid; gap: 2px; padding: 4px; box-sizing: border-box; }
 .pic.mosaic.n2 { grid-template-columns: 1fr 1fr; } .pic.mosaic.n3, .pic.mosaic.n4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }

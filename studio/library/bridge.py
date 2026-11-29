@@ -1623,7 +1623,7 @@ def text_list(lib, q=None, limit=500, series=None, place=None):
     out = []
     for t in rows:
         reg = lib.db.execute("SELECT r.uuid, r.label, r.kind, r.color, r.position, i.uuid AS item, i.title, json_extract(r.source, '$.studio_rel') AS srel, "
-                             "COALESCE(json_extract(r.source, '$.studio_id'), json_extract(p.source, '$.studio_id')) AS sid "
+                             "COALESCE(json_extract(r.source, '$.studio_id'), json_extract(p.source, '$.studio_id')) AS sid, json_extract(r.source, '$.studio_area') AS area "
                              "FROM region r JOIN item i ON i.id = r.item_id LEFT JOIN region p ON p.id = r.parent_id WHERE r.id = ?",
                              (t['region_id'],)).fetchone() if t['region_id'] else None
         whole = None if reg else lib.db.execute('SELECT i.uuid AS item, i.title FROM item i JOIN item_asset ia ON ia.item_id = i.id WHERE ia.asset_id = ? LIMIT 1',
@@ -1634,7 +1634,7 @@ def text_list(lib, q=None, limit=500, series=None, place=None):
                     'version': t['corrected_version'] or 0,
                     'item': (reg or whole)['item'] if (reg or whole) else None, 'title': (reg or whole)['title'] if (reg or whole) else '',
                     'region': {'uuid': reg['uuid'], 'label': reg['label'] or f'{reg["kind"]} {reg["position"] + 1}', 'color': reg['color'],
-                               'studio_rel': reg['srel'], 'studio_id': reg['sid']} if reg else None,
+                               'studio_rel': reg['srel'], 'studio_id': reg['sid'], 'studio_area': reg['area']} if reg else None,
                     'whole': reg is None, 'cutouts': cuts,
                     'rel': rel_of(lib, lib.db.execute('SELECT * FROM asset WHERE id = ?', (t['asset_id'],)).fetchone())})
     return out
@@ -1696,7 +1696,8 @@ def cutout_list(lib, limit=1000, series=None, place=None):
     for a in lib.db.execute("SELECT a.*, i.uuid AS item, i.title FROM asset a JOIN item_asset ia ON ia.asset_id = a.id JOIN item i ON i.id = ia.item_id "
                             "WHERE ia.role = 'cutout' AND i.trashed_at IS NULL AND " + LIVE + flt + " ORDER BY i.title COLLATE NOCASE, a.original_name LIMIT ?",
                             ((series,) if series and series != 'none' else ()) + (limit,)):
-        e = lib.db.execute('SELECT r.uuid, r.label, r.kind, r.color, r.position FROM cut x JOIN region r ON r.id = x.region_id WHERE x.path = ? ORDER BY x.id DESC LIMIT 1',
+        e = lib.db.execute("SELECT r.uuid, r.label, r.kind, r.color, r.position, json_extract(r.source, '$.studio_rel') AS srel, json_extract(r.source, '$.studio_id') AS sid "
+                           'FROM cut x JOIN region r ON r.id = x.region_id WHERE x.path = ? ORDER BY x.id DESC LIMIT 1',
                            (a['path'],)).fetchone()
         rows = [dict(t) for t in lib.db.execute(
             'SELECT t.uuid, t.plain, t.model, t.engine, t.corrected_version, t.region_id, t.created_at FROM current_text t JOIN text_link l ON l.reading_id = t.reading_id '
@@ -1711,7 +1712,8 @@ def cutout_list(lib, limit=1000, series=None, place=None):
         kept = where_kept(lib, rid[0]) if rid else None
         out.append({'uuid': a['uuid'], 'rel': rel_of(lib, a), 'name': a['original_name'], 'item': a['item'], 'title': a['title'], 'added': a['imported_at'], 'kept': kept,
                     'width': a['width'], 'height': a['height'], 'dpi': a['dpi'], 'sha256': a['sha256'],
-                    'region': {'uuid': e['uuid'], 'label': e['label'] or f'{e["kind"]} {e["position"] + 1}', 'color': e['color']} if e else None,
+                    'region': {'uuid': e['uuid'], 'label': e['label'] or f'{e["kind"]} {e["position"] + 1}', 'color': e['color'],
+                               'studio_rel': e['srel'], 'studio_id': e['sid']} if e else None,
                     'object': object_of(lib, rid[0]) if rid else None, 'texts': texts})
     return out
 

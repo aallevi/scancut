@@ -538,29 +538,20 @@ async function libLoadTexts() {
       h('span', { class: 'muted small', style: { marginLeft: 'auto' } }, `${t.model || t.engine}${t.version ? ` · corrected ×${t.version}` : ''} · ${new Date(t.at).toLocaleDateString()}`)),
     h('div', { class: 'ltbody' },
       h('div', { class: 'mtext', html: t.plain ? mdToHtml(t.plain, null) : '<p class="mnone">no text found</p>' }),
-      t.cutouts.length ? h('div', { class: 'ltcuts' }, ...t.cutouts.map(c => c.rel ? h('img', { title: c.name + ' (shows this text) · click opens this cut, ⌘-click in a new tab', onclick: e => { e.stopPropagation(); openLoc('scan:' + c.rel, e); }, src: `/api/thumb?${qs({ rel: c.rel, size: 256 })}&v=${PREV_V}`, style: { background: bgCss() } }) : null))
+      t.cutouts.length ? h('div', { class: 'ltcuts' }, ...t.cutouts.map(c => c.rel ? h('img', { title: c.name + ' (shows this text) · click opens this cut, ⌘-click in a new tab', onclick: e => { e.stopPropagation(); openRevealed(c.rel, textTarget(t), e); }, src: `/api/thumb?${qs({ rel: c.rel, size: 256 })}&v=${PREV_V}`, style: { background: bgCss() } }) : null))
         : h('div', { class: 'small muted' }, 'No cut yet.'))));
 }
 // da un testo al suo oggetto (Oggetti, scelto e in vista, la sua zona evidenziata)
-async function libGoItem(item, regionUuid) {
-  LIB.mode = 'objects'; store('libmode', 'objects'); LIB.hilite = regionUuid || null;
-  await renderLibrary(); renderNav();
-  await libSelect(item);
-  $$('#libgrid .thumb')[LIB.items.findIndex(i => i.uuid === item)]?.scrollIntoView({ block: 'center' });
-  $(`#side [data-region="${regionUuid}"]`)?.scrollIntoView({ block: 'center' });
-}
+const libGoItem = (item, regionUuid) => libReveal(item, regionUuid);
 // clic su un testo: la sua fonte nell'editor, con la parte scelta e inquadrata, e il pannello Testo
 // (⌘-clic: in una scheda nuova). Un testo di tutto il file apre il file intero.
 async function libOpenPart(t, e) {
   const rel = t.region?.studio_rel || t.rel;
   if (!rel) return libGoItem(t.item, t.region?.uuid);
-  await openLoc('scan:' + rel, e);
-  const sh = t.region?.studio_id && S.st?.sheets.find(x => x.id === t.region.studio_id);
-  toggleTextPane(true);
-  if (sh) { selectIds([sh.id]); renderSide(); }
-  // inquadrata dopo che il pannello ha ristretto la tela (che si rifa' alla misura intera)
-  if (sh) requestAnimationFrame(() => { resize(); fitPart(sh); draw(); });
+  return openRevealed(rel, textTarget(t), e);
 }
+// un testo della libreria (vista Testi): la sua zona sulla scansione (area o parte) e il testo stesso
+const textTarget = t => ({ id: t.region ? t.region.studio_area || t.region.studio_id : null, uuid: t.uuid });
 // inquadra una parte (il suo contorno, con un margine)
 function fitPart(sh) {
   if (!S.info || !sh.poly?.length) return;
@@ -580,19 +571,59 @@ function libPickItem(e, it, i) {
 }
 // "Show in the library": la fonte nella sua serie, scelta e fatta vedere con un riflesso giallo finche' non si fa
 // altro (un clic o un tasto, ovunque)
-async function libReveal(uuid) {
+async function libReveal(uuid, regionUuid) {
   const d = await api.get('library/item', { uuid }).catch(() => null);
   LIB.mode = 'objects'; store('libmode', 'objects'); LIB.q = ''; LIB.place = null; LIB.series = d?.item?.series_uuid || null;
-  LIB.cut = null; LIB.picks = new Set([uuid]); LIB.sel = uuid; LIB.reveal = uuid;
+  LIB.cut = null; LIB.picks = new Set([uuid]); LIB.sel = uuid; LIB.reveal = uuid; LIB.hilite = regionUuid || null;
   await go('library', LIB.series ? 'series:' + LIB.series : 'view:library'); renderNav();
   for (let i = 0; i < 80 && LIB.reveal === uuid; i++) {          // la griglia arriva dopo la pagina
     const el = document.querySelector(`#libgrid .thumb[data-uuid="${uuid}"]`);
     if (el) { el.classList.add('reveal'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); break; }
     await new Promise(r => setTimeout(r, 100));
   }
-  libSelect(uuid);
-  const done = () => { LIB.reveal = null; $$('.thumb.reveal').forEach(x => x.classList.remove('reveal')); removeEventListener('mousedown', done, true); removeEventListener('keydown', done, true); };
-  addEventListener('mousedown', done, true); addEventListener('keydown', done, true);
+  await libSelect(uuid);
+  if (regionUuid) $(`#side [data-region="${regionUuid}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  untilAction();
+}
+// il vetro giallo resta finche' non si fa altro: il primo clic o tasto, ovunque, lo spegne (libreria ed editor)
+function untilAction() {
+  const done = () => { removeEventListener('mousedown', done, true); removeEventListener('keydown', done, true); clearReveal(); };
+  setTimeout(() => { addEventListener('mousedown', done, true); addEventListener('keydown', done, true); }, 0);
+}
+function clearReveal() {
+  LIB.reveal = null; LIB.hilite = null; S.reveal = null;
+  $$('.reveal').forEach(x => x.classList.remove('reveal'));
+  $$('#mpage .mblock.lit').forEach(x => { x.classList.remove('lit'); x.style.boxShadow = ''; });
+  if (S.view === 'editor') draw();
+}
+// nell'editor: una cosa fatta vedere dove si arriva. target: { id: parte 's1', area 's1/a2', 'loose:l1'; ids: piu' parti;
+// uuid: un testo della libreria; all: ogni testo }. Il blocco nel pannello del testo, il rettangolo nella vista affiancata,
+// la parte o l'area sulla scansione: lo stesso vetro giallo
+const revealOn = () => S.reveal && S.reveal.rel === S.rel ? S.reveal : null;
+const revealsId = id => { const r = revealOn(); return !!r && !!id && (r.all || r.id === id || (r.ids || []).includes(id)); };
+const revealsText = t => { const r = revealOn(); return !!r && (r.all || (r.uuid && r.uuid === t.uuid) || revealsId(t.sid)); };
+function applyReveal(target) {
+  if (!target || S.view !== 'editor' || !S.st) return;
+  S.reveal = { ...target, rel: S.rel, scrolled: false };
+  toggleTextPane(true);
+  const ids = [target.id, ...(target.ids || [])].filter(x => x && !x.startsWith('loose:')).map(x => x.split('/')[0]);
+  const shs = S.st.sheets.filter(x => ids.includes(x.id));
+  if (shs.length) { selectIds(shs.map(x => x.id)); renderSide(); }
+  // inquadrata dopo che il pannello ha ristretto la tela
+  if (shs.length === 1) requestAnimationFrame(() => { resize(); fitPart(shs[0]); draw(); });
+  renderTextPane(); renderMirror(); draw();
+  untilAction();
+}
+// aprire una scansione o un taglio facendo vedere una sua cosa; ⌘-clic: la scheda dietro la fa vedere quando ci si va
+async function openRevealed(rel, target, e) {
+  const loc = 'scan:' + rel;
+  if (wantsTab(e)) {
+    await newTab(loc, e);
+    const t = TABS.list.find(x => x.loc === loc);
+    if (t && t !== TABS.list[TABS.i]) t.reveal = target; else applyReveal(target);
+    return;
+  }
+  await openScan(rel); applyReveal(target);
 }
 async function libSelect(uuid, picked) {
   if (!picked) { LIB.picks = new Set([uuid]); }
@@ -709,13 +740,13 @@ function sideLibrary(side) {
     side.append(group(c.name,
       c.rel ? h('div', { style: { textAlign: 'center' } }, h('img', { src: `/api/thumb?${qs({ rel: c.rel, size: 512 })}&v=${PREV_V}`, style: { maxWidth: '100%', maxHeight: '260px', background: bgCss() } })) : null,
       h('div', { class: 'small muted' }, `${c.width} × ${c.height} px${c.dpi ? ` · ${Math.round(c.dpi)} dpi` : ''} · ${c.sha256.slice(0, 12)}…`),
-      h('div', { class: 'small' }, 'From ', h('a', { href: '#', onclick: e => { e.preventDefault(); libReveal(c.item); } }, c.title), c.region ? h('span', {}, ' › ', h('span', { class: 'sw', style: { display: 'inline-block', width: '9px', height: '9px', background: c.region.color, marginRight: '4px' } }), c.region.label) : null)),
+      h('div', { class: 'small' }, 'From ', h('a', { href: '#', onclick: e => { e.preventDefault(); libReveal(c.item, c.region?.uuid); } }, c.title), c.region ? h('span', {}, ' › ', h('span', { class: 'sw', style: { display: 'inline-block', width: '9px', height: '9px', background: c.region.color, marginRight: '4px' } }), c.region.label) : null)),
       group(`Texts (${c.texts.length})`, ...(c.texts.length ? c.texts.map(t => h('div', { class: 'libregion', style: { borderLeftColor: c.region?.color || '#ccc' } },
         h('div', { class: 'small lrtext' }, t.plain || '(no text found)'), h('div', { class: 'small muted' }, `${t.model || t.engine}${t.corrected_version ? ` · corrected ×${t.corrected_version}` : ''}${t.earlier ? ` · ${t.earlier} earlier reading(s) kept` : ''}`)))
         : [h('div', { class: 'small muted' }, 'No text read for this part yet.')])),
       group('Actions', h('div', { class: 'btns' },
         c.rel ? h('button', { class: 'btn small default', title: 'Opens this cut in the editor', onclick: e => openLoc('scan:' + c.rel, e) }, 'Open cut') : null,
-        h('button', { class: 'btn small', title: 'Opens the source it was cut from', onclick: async e => { await libSelect(c.item); libOpen(c.item, e); } }, 'Open its source'),
+        h('button', { class: 'btn small', title: 'Opens the source it was cut from', onclick: async e => { if (c.region?.studio_rel) return openRevealed(c.region.studio_rel, { id: c.region.studio_id }, e); await libSelect(c.item); libOpen(c.item, e); } }, 'Open its source'),
         ...(LIB.editors || []).slice(0, 2).map(app => h('button', { class: 'btn small', onclick: () => libEditIn(c, app) }, `Edit in ${app}`)),
         c.rel ? h('button', { class: 'btn small', onclick: () => api.post('open', { what: 'finder', rel: c.rel }) }, 'Show in Finder') : null,
         h('button', { class: 'btn small', title: 'This cut goes to the Trash; its part is left out of the cut until it comes back', onclick: () => libTrash({ cuts: [c.uuid] }, `“${c.name}”`) }, 'Move to Trash'))));
@@ -752,7 +783,7 @@ function sideLibrary(side) {
         h('div', { class: 'small muted', title: 'SHA-256: the file is always this one (fixity)' }, `${a.storage} · ${a.sha256.slice(0, 12)}…`),
         h('div', { class: 'btns' }, ...(LIB.editors || []).slice(0, 3).map(app => h('button', { class: 'btn small', title: `A lossless working copy opens in ${app}; every save comes back here as a new version. The file itself never changes.`, onclick: () => libEditIn(a, app) }, `Edit in ${app}`)),
           a.rel ? h('button', { class: 'btn small', onclick: e => openLoc('scan:' + a.rel, e) }, 'Cut / read') : null))))),
-    group(`Selections (${d.regions.length})`, ...(d.regions.length ? d.regions.map((g, i) => h('div', { class: 'libregion' + (LIB.hilite === g.uuid ? ' hilite' : ''), 'data-region': g.uuid, style: { borderLeftColor: g.color || COLORS[i % COLORS.length] } },
+    group(`Selections (${d.regions.length})`, ...(d.regions.length ? d.regions.map((g, i) => h('div', { class: 'libregion' + (LIB.hilite === g.uuid ? ' hilite reveal' : ''), 'data-region': g.uuid, style: { borderLeftColor: g.color || COLORS[i % COLORS.length] } },
       h('div', { class: 'lrh' }, h('span', { class: 'sw', style: { background: g.color || COLORS[i % COLORS.length] } }), h('b', {}, g.label || `${g.kind} ${i + 1}`),
         g.export_on ? null : h('span', { class: 'muted small' }, ' · out of the cut')),
       g.object ? objectLine(g.object) : null,
@@ -784,7 +815,7 @@ async function objectsChanged() {
 // la riga "lato di un oggetto" sotto una parte, con gli altri lati da aprire e il modo di separarla
 function objectLine(o, selfRef) {
   const others = o.parts.filter(p => p.side !== o.side || p.position !== o.position);
-  const open = p => e => { e.preventDefault(); if (p.cut?.rel) openLoc('scan:' + p.cut.rel, e); else if (p.studio_rel) openLoc('scan:' + p.studio_rel, e); };
+  const open = p => e => { e.preventDefault(); if (p.cut?.rel) openLoc('scan:' + p.cut.rel, e); else if (p.studio_rel) openRevealed(p.studio_rel, { id: p.studio_id }, e); };
   return h('div', { class: 'small objline', title: 'This part is one side of an object: the same piece of paper as the others' },
     '⧉ ', h('b', {}, o.side || 'side'), ` of “${o.title}”`, others.length ? [' · with '] : null,
     ...others.flatMap((p, i) => [i ? ', ' : null, h('a', { href: '#', title: `Open ${p.cut ? 'its cut' : 'its source'} · ⌘-click: new tab`, onclick: open(p) }, `${p.side || p.label} (${p.title})`)]),
@@ -794,7 +825,7 @@ function objectLine(o, selfRef) {
 // il pannello di un oggetto: titolo, i lati nell'ordine (lato, apri, separa), il posto
 function objectGroup(o) {
   const title = h('input', { type: 'text', class: 'f', value: o.title || '', title: 'The name of the object', onchange: async e => { await api.post('library/join', { object: o.uuid, parts: [], title: e.target.value }); status('Renamed'); objectsChanged(); } });
-  const open = p => e => { if (p.cut?.rel) openLoc('scan:' + p.cut.rel, e); else if (p.studio_rel) openLoc('scan:' + p.studio_rel, e); };
+  const open = p => e => { if (p.cut?.rel) openLoc('scan:' + p.cut.rel, e); else if (p.studio_rel) openRevealed(p.studio_rel, { id: p.studio_id }, e); };
   return group(`Object · ${o.n} sides`,
     h('div', { class: 'small muted' }, 'These parts are the same piece of paper. Each keeps its own cut and text; the object has one place.'),
     h('div', { class: 'row' }, h('label', {}, 'Name'), title),
@@ -991,10 +1022,8 @@ function searchBox() {
       sub: '…' + t.snippet + '…' + (t.cut ? '' : ' · not cut yet: opens the source'),
       do: async e => {
         const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-        if (t.cut && !e?.altKey) { if (e?.metaKey) return newTab('scan:' + t.cut, e); await openScan(t.cut); return findInText(words); }
-        if (e?.metaKey) return newTab('scan:' + t.rel, e);
-        await openScan(t.rel); if (t.sheet) { selectIds([t.sheet]); renderSide(); draw(); }
-        findInText(words);
+        await openRevealed(t.cut && !e?.altKey ? t.cut : t.rel, t.sheet ? { id: t.sheet } : { all: true }, e);
+        if (!wantsTab(e)) findInText(words);
       } })));
     sect('Help', [...r.help.map(x => ({ label: x.title, sub: x.chapter + ' · ' + x.snippet, do: () => showHelpTopic(x.id) })),
                   { label: `Search the help for “${q}”`, do: () => openHelp(q) }]);
@@ -1198,6 +1227,7 @@ async function switchTab(i) {
   S.navBack = t.back || []; S.navFwd = t.fwd || []; S._here = null;
   tabsSave(); renderTabs();
   await goLoc(t.loc);
+  if (t.reveal) { const r = t.reveal; t.reveal = null; applyReveal(r); }
 }
 // una cosa aperta in una scheda nuova (⌃-clic › Open in new tab, ⌘-clic, rotellina) va dietro, come in un browser:
 // si resta dove si e'. ⇧ ci porta subito; una scheda vuota (⌘T, +) e' sempre davanti
@@ -1446,7 +1476,7 @@ function renderTextPane() {
   ocrReaders().then(list => { reader.innerHTML = ''; [...list, { value: '__more', label: 'More readers… (Add-ons)' }].forEach(r => reader.append(h('option', { value: r.value, selected: r.value === (S.settings?.ocr_engine || 'vision') }, r.label))); });
   const boxes = S.st.loose || [];
   // i testi della libreria (su un taglio: quelli della sua parte): si rileggono e si scelgono da qui come sulla scansione
-  const lib = (S.libTexts || []).map(t => h('div', { class: 'tblock', style: { borderLeft: `4px solid ${t.color}` } },
+  const lib = (S.libTexts || []).map(t => h('div', { class: 'tblock' + (revealsText(t) ? ' reveal' : ''), style: { borderLeft: `4px solid ${t.color}` } },
     h('div', { class: 'tbh' }, h('span', { class: 'sw', style: { background: t.color } }), h('b', {}, t.title), h('small', {}, '› ' + t.region),
       h('small', { style: { marginLeft: 'auto' } }, `${t.model}${t.version ? ` · corrected ×${t.version}` : ''}`),
       t.sid && t.rel ? h('span', { class: 'rr', style: { marginLeft: '6px' }, title: 'Read this text again on its scan, the same pixels (the reading you have now is kept: Versions)', onclick: e => { e.stopPropagation(); rereadLibText(t); } }, '↻') : null,
@@ -1469,7 +1499,7 @@ function renderTextPane() {
         : h('button', { class: 'btn small', title: 'Every word on the scan as one text: the text of the whole page, not of a part', onclick: readWholeScan }, 'Read the whole page')),
     ...(lib.length ? [h('div', { class: 'small muted', style: { margin: '6px 0 2px' } }, S.where?.role === 'cutout' ? 'The text of this cut’s part (from the library; corrections go everywhere it appears):' : 'Text of the whole source (from the library):')] : []),
     ...lib,
-    ...boxes.map((b, i) => h('div', { class: 'tblock box' },
+    ...boxes.map((b, i) => h('div', { class: 'tblock box' + (revealsId('loose:' + b.id) ? ' reveal' : '') },
       h('div', { class: 'tbh' }, h('span', { class: 'sw', style: { background: '#888' } }), h('b', {}, 'Loose area'), h('small', {}, `outside any part · ${Math.round((b.box[2] - b.box[0]) / S.info.ppm)} × ${Math.round((b.box[3] - b.box[1]) / S.info.ppm)} mm${b.reader ? ' · ' + b.reader : ''}`),
         h('span', { class: 'rr', title: 'Every reading of this area: pick the one to use', onclick: e => { e.stopPropagation(); readingVersions({ id: `loose:${b.id}` }, e.currentTarget); } }, 'Versions ▾'),
         h('span', { class: 'x', title: 'Remove this area (kept in the history)', onclick: () => commit(() => { S.st.loose.splice(i, 1); }) }, '✕')),
@@ -1477,7 +1507,7 @@ function renderTextPane() {
       h('div', { class: 'btns' }, h('button', { class: 'btn small', onclick: () => { navigator.clipboard?.writeText(b.text || ''); status('Text copied'); } }, 'Copy'),
         sheets.length ? h('button', { class: 'btn small', title: 'Make this the text of a part (added after what it already has); the box goes', onclick: e =>
           menu(e.currentTarget, sheets.map(sh => ({ label: `Add to ${letter(sh) || sh.label || 'sheet'}’s text`, do: () => mergeAreaText(sh, b, () => S.st.loose.splice(S.st.loose.indexOf(b), 1), letter(sh)) }))) }, 'Add to a part ▾') : null))),
-    ...sheets.map((sh, i) => h('div', { class: 'tblock' + (isSel(sh.id) ? ' sel' : '') + (sh.on === false ? ' off' : '') },
+    ...sheets.map((sh, i) => h('div', { class: 'tblock' + (isSel(sh.id) ? ' sel' : '') + (sh.on === false ? ' off' : '') + (revealsId(sh.id) && (sh.ocr !== undefined || !revealOn().all) ? ' reveal' : '') },
       h('div', { class: 'tbh', onclick: () => { selectIds([sh.id]); renderSide(); draw(); renderTextPane(); } },
         h('span', { class: 'sw', style: { background: sheetColor(S.st?.sheets?.[i], i) } }), h('b', {}, `${letter(sh) || (sh.label || 'sheet')} · whole part`), h('small', {}, (S.names[sh.id] || '').split('/').pop() || 'not cut yet'),
         h('span', { class: 'rr', title: 'Read this sheet again (the reading you have now is kept: Versions)', onclick: e => { e.stopPropagation(); ocrSheets([sh]); } }, '↻'),
@@ -1485,7 +1515,7 @@ function renderTextPane() {
       sh.ocr === undefined ? h('div', { class: 'small muted' }, (sh.areas || []).length ? 'Whole part not read (only its areas).' : 'Whole part not read yet.')
         : h('textarea', { rows: Math.min(14, Math.max(2, (sh.ocr || '').split('\n').length + 1)), spellcheck: false, placeholder: '(read on the whole part: no text found)',
             onchange: e => commit(() => { sh.ocr = e.target.value; }) }, sh.ocr || ''),
-      ...(sh.areas || []).map((a, k) => h('div', { class: 'tarea', style: { borderLeftColor: sheetColor(S.st?.sheets?.[i], i) } },
+      ...(sh.areas || []).map((a, k) => h('div', { class: 'tarea' + (revealsId(`${sh.id}/${a.id}`) ? ' reveal' : ''), style: { borderLeftColor: sheetColor(S.st?.sheets?.[i], i) } },
         h('div', { class: 'tbh' }, h('b', {}, `${letter(sh) || 'sheet'}·${k + 1}`), h('small', {}, `secondary area · ${Math.round((a.box[2] - a.box[0]) / S.info.ppm)} × ${Math.round((a.box[3] - a.box[1]) / S.info.ppm)} mm · ${a.reader || ''}`),
           h('span', { class: 'rr', title: 'Every reading of this area: pick the one to use', onclick: e => { e.stopPropagation(); readingVersions({ id: `${sh.id}/${a.id}` }, e.currentTarget); } }, 'Versions ▾'),
           h('span', { class: 'x', title: 'Remove this area', onclick: () => commit(() => { sh.areas.splice(k, 1); }) }, '✕')),
@@ -1499,6 +1529,8 @@ function renderTextPane() {
         h('button', { class: 'btn small', title: 'A Markdown file next to the cuts, never over an existing one', onclick: saveTextFile }, 'Save .md'),
         h('label', { class: 'small' }, h('input', { type: 'checkbox', checked: !!S.settings?.ocr_on_export, onchange: async e => { S.settings = await api.post('settings', { ocr_on_export: e.target.checked }); } }), ' read at every cut'))));
   if (S.find) requestAnimationFrame(showFound);
+  const rv = revealOn(), el = rv && !rv.scrolled && $('#textpane .reveal');
+  if (el) { rv.scrolled = true; requestAnimationFrame(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' })); }
 }
 // un'area della parte mostrata su un suo taglio: si toglie sulla sua scansione (resta nella storia)
 const isLibArea = t => !!(t.sid && t.rel && (t.sid.includes('/') || t.sid.startsWith('loose:')));
@@ -1661,14 +1693,15 @@ function renderMirror() {
   const ppm = S.info.ppm, sheets = S.st.sheets;
   // un rettangolo per testo; secondary: area dentro un foglio (bordo tratteggiato, sopra il foglio).
   // Doppio clic: si scrive dentro, nello stesso posto; uscendo il testo si salva dove appartiene
-  const block = (b, col, text, title, onEdit, secondary, rot, onRemove) => {
+  const block = (b, col, text, title, onEdit, secondary, rot, onRemove, lit) => {
     const w = b[2] - b[0], hh = b[3] - b[1], chars = Math.max(20, (text || '').length);
     // carattere che riempie il rettangolo (in pixel della scansione), fra 1.5 e 9 mm
     const fs = Math.max(1.5 * ppm, Math.min(9 * ppm, Math.sqrt(w * hh * 0.55 / (chars * 0.8))));
     const pad = Math.min(1.5 * ppm, 0.06 * Math.min(w, hh));             // un rettangolo piccolo non si mangia il testo
     const body = h('div', { class: 'mtext', style: { fontSize: fs + 'px', padding: pad + 'px' }, html: text ? markWords(mdToHtml(text, b, rot), S.find?.words) : `<p class="mnone">${text === '' ? (secondary ? 'no text found in this area' : 'read whole: no text found') : 'not read yet'}</p>` });
-    const el = h('div', { class: 'mblock' + (secondary ? ' sec' : ''), title: onEdit ? 'Double-click to edit' : '',
-      style: { left: b[0] + 'px', top: b[1] + 'px', width: w + 'px', height: hh + 'px', borderColor: col, background: col + (secondary ? '22' : '14'), borderWidth: Math.max(2, (secondary ? 0.3 : 0.4) * ppm) + 'px' } },
+    const el = h('div', { class: 'mblock' + (secondary ? ' sec' : '') + (lit ? ' lit' : ''), title: onEdit ? 'Double-click to edit' : '',
+      style: { left: b[0] + 'px', top: b[1] + 'px', width: w + 'px', height: hh + 'px', borderColor: col, background: col + (secondary ? '22' : '14'), borderWidth: Math.max(2, (secondary ? 0.3 : 0.4) * ppm) + 'px',
+        boxShadow: lit ? `0 0 0 ${0.6 * ppm}px rgba(230,170,0,.95), 0 0 ${4 * ppm}px ${1.5 * ppm}px rgba(255,196,0,.75)` : '' } },
       h('div', { class: 'mtag', style: { background: col, fontSize: (secondary ? 2.2 : 2.6) * ppm + 'px' } }, title,
         onRemove ? h('span', { class: 'mx', title: 'Remove this area (kept in the history)', onclick: e => { e.stopPropagation(); onRemove(); } }, '✕') : null), body);
     if (onEdit) el.addEventListener('dblclick', e => {
@@ -1692,15 +1725,15 @@ function renderMirror() {
     if (isInverted(sh) || (sh.ocr === undefined && !(sh.areas || []).length)) return;
     const col = sheetColor(S.st?.sheets?.[i], i), L = sheetLetter(sh);
     // l'area principale (il foglio), poi le sue aree secondarie sopra
-    block(bbox(sh.poly), col, sh.ocr, `${(L + (sh.label && L !== sh.label ? ' ' + sh.label : '')) || 'sheet'} · whole part`, v => commit(() => { sh.ocr = v; }), false, sh.rot);
+    block(bbox(sh.poly), col, sh.ocr, `${(L + (sh.label && L !== sh.label ? ' ' + sh.label : '')) || 'sheet'} · whole part`, v => commit(() => { sh.ocr = v; }), false, sh.rot, null, revealsId(sh.id) && (sh.ocr !== undefined || !revealOn().all));
     (sh.areas || []).forEach((a, k) => block(a.box, col, a.text, `${L}·${k + 1}`, v => commit(() => { a.text = v; delete a.reread; }), true, 0,
-      () => commit(() => { sh.areas.splice(sh.areas.indexOf(a), 1); })));
+      () => commit(() => { sh.areas.splice(sh.areas.indexOf(a), 1); }), revealsId(`${sh.id}/${a.id}`)));
   });
   (S.st.loose || []).forEach(t => block(t.box, '#888888', t.text, 'loose', v => commit(() => { t.text = v; delete t.reread; }), false, 0,
-    () => commit(() => { S.st.loose.splice(S.st.loose.indexOf(t), 1); })));
+    () => commit(() => { S.st.loose.splice(S.st.loose.indexOf(t), 1); }), revealsId('loose:' + t.id)));
   if (!sheets.some(x => x.ocr !== undefined)) (S.libTexts || []).forEach(t => block(t.box || [0, 0, S.info.w, S.info.h], t.color || '#8a96a6', t.plain, `${t.title} › ${t.region}`,
     async v => { await api.post('library/correct', { reading: t.reading, text: v }); t.plain = v; t.version++; status('Text corrected: in the library, on its scan and in its cuts'); renderMirror(); renderTextPane(); },
-    !!t.box, 0, isLibArea(t) ? () => removeLibArea(t) : null));
+    !!t.box, 0, isLibArea(t) ? () => removeLibArea(t) : null, revealsText(t)));
   if (!pg.children.length) pg.append(h('div', { class: 'mempty', style: { fontSize: 4 * ppm + 'px', padding: 10 * ppm + 'px' } }, 'Read some text (Text pane) and it appears here, where it is on the scan.'));
   placeMirror();
 }
@@ -1716,7 +1749,7 @@ async function readDocs(rels, embed) {
 function showReader(docs, sub) {
   const body = h('div', { class: 'reader' }, ...docs.map(d => h('div', { class: 'rdoc' },
     h('div', { class: 'rdh' }, h('b', {}, d.rel.split('/').pop()), h('span', { class: 'muted small' }, ' ' + d.rel.split('/').slice(0, -1).join(' › ')),
-      h('a', { href: '#', style: { marginLeft: 'auto' }, title: 'Open it with its text (⌘-click: in a tab behind)', onclick: async e => { e.preventDefault(); if (wantsTab(e)) return newTab('scan:' + d.rel, e); $('.dlg-back')?.remove(); await openLoc('scan:' + d.rel, e); toggleTextPane(true); } }, 'Open')),
+      h('a', { href: '#', style: { marginLeft: 'auto' }, title: 'Open it with its text (⌘-click: in a tab behind)', onclick: async e => { e.preventDefault(); if (!wantsTab(e)) $('.dlg-back')?.remove(); await openRevealed(d.rel, { all: true }, e); } }, 'Open')),
     h('div', { class: 'mtext', html: d.text ? mdToHtml(d.text, null) : '<p class="mnone">No text found.</p>' }))));
   const all = docs.map(d => `# ${d.rel.split('/').pop()}\n\n${(d.text || '').trim()}\n`).join('\n');
   dialog('Text', `${docs.length} document${docs.length > 1 ? 's' : ''} · ${sub || ocrName()}`, body, [
@@ -2051,7 +2084,7 @@ function whereGroup() {
     h('div', { class: 'small' }, 'Cut of ', link(w.title, () => libReveal(w.item), 'Its source in the library'),
       w.part ? h('span', {}, ' › ', h('span', { class: 'sw', style: { display: 'inline-block', width: '9px', height: '9px', background: w.color, margin: '0 4px' } }), w.part) : null),
     h('div', { class: 'btns' },
-      w.original ? h('button', { class: 'btn small default', title: 'Click: here · ⌘-click: new tab', onclick: async e => { await openLoc('scan:' + w.original, e); if (w.part_id && S.st?.sheets.some(x => x.id === w.part_id)) { selectIds([w.part_id]); renderSide(); draw(); } } }, 'Open source (its part selected)')
+      w.original ? h('button', { class: 'btn small default', title: 'Click: here · ⌘-click: new tab', onclick: e => w.part_id ? openRevealed(w.original, { id: w.part_id }, e) : openLoc('scan:' + w.original, e) }, 'Open source (its part selected)')
         : h('span', { class: 'small muted' }, w.original_missing ? 'The source is not on this Mac (offline or released).' : 'No source recorded.')),
     w.original && w.part_id && cutOfPart() ? h('div', { class: 'btns' }, h('button', { class: 'btn default', title: 'Opens the scan on this part only (the real pixels are there): add back or cut away, then Done', onclick: () => editPart() }, 'Edit its part')) : null,
     w.object ? objectLine(w.object) : null);
@@ -2409,6 +2442,17 @@ function requestTile() {
 
 // ------------------------------------------------------------ disegno
 function polyPath(c, pts) { if (!pts?.length) return; const [x, y] = toScr(...pts[0]); c.moveTo(x, y); for (let i = 1; i < pts.length; i++) c.lineTo(...toScr(...pts[i])); c.closePath(); }
+function glowBox(c, b) {
+  const [x0, y0] = toScr(b[0], b[1]), [x1, y1] = toScr(b[2], b[3]), p = 8;
+  const x = x0 - p, y = y0 - p, w = x1 - x0 + 2 * p, hh = y1 - y0 + 2 * p, r = Math.max(4, Math.min(14, w / 4, hh / 4));
+  c.save(); c.beginPath(); c.roundRect(x, y, w, hh, r);
+  const g = c.createLinearGradient(0, y, 0, y + hh);
+  g.addColorStop(0, 'rgba(255,250,215,.30)'); g.addColorStop(.48, 'rgba(255,228,110,.20)'); g.addColorStop(.52, 'rgba(255,205,40,.13)'); g.addColorStop(1, 'rgba(255,232,130,.20)');
+  c.fillStyle = g; c.fill();
+  c.shadowColor = 'rgba(255,190,0,.9)'; c.shadowBlur = 16; c.lineWidth = 2.5; c.strokeStyle = 'rgba(225,165,0,.95)'; c.stroke();
+  c.shadowBlur = 0; c.lineWidth = 1; c.strokeStyle = 'rgba(255,255,255,.85)'; c.beginPath(); c.roundRect(x + 2, y + 2, w - 4, hh - 4, Math.max(0, r - 2)); c.stroke();
+  c.restore();
+}
 function draw() {
   placeMirror();
   if (!ctx || !S.info) return;
@@ -2451,6 +2495,16 @@ function draw() {
     c.setLineDash([]); c.font = '600 10px "Segoe UI", Tahoma, sans-serif'; const w = c.measureText(t.region).width + 8;
     c.fillStyle = col; c.globalAlpha = .85; c.fillRect(x0, y0, w, 13); c.globalAlpha = 1; c.fillStyle = '#fff'; c.fillText(t.region, x0 + 4, y0 + 10); c.restore();
   });
+  if (revealOn()) {
+    const rv = revealOn(), boxes = [];
+    sheets.forEach(sh => {
+      if (revealsId(sh.id) && sh.poly?.length && !isInverted(sh) && (sh.ocr !== undefined || !rv.all)) boxes.push(bbox(sh.poly));
+      (sh.areas || []).forEach(a => { if (revealsId(`${sh.id}/${a.id}`)) boxes.push(a.box); });
+    });
+    (S.st?.loose || []).forEach(b => { if (revealsId('loose:' + b.id)) boxes.push(b.box); });
+    if (!sheets.length) (S.libTexts || []).forEach(t => { if (t.box && revealsText(t)) boxes.push(t.box); });
+    boxes.forEach(b => glowBox(c, b));
+  }
   for (const t of S.st?.loose || []) {
     const [a, b] = toScr(t.box[0], t.box[1]), [e, f] = toScr(t.box[2], t.box[3]);
     c.save(); c.setLineDash([6, 4]); c.lineWidth = 1.5; c.strokeStyle = '#888'; c.strokeRect(a, b, e - a, f - b); c.restore();
@@ -3441,16 +3495,16 @@ async function openJob(j, e) {
   if (j.kind === 'install') return openLoc('view:addons', e);
   if (['scan', 'preview'].includes(j.kind)) return openLoc('view:scanners', e);
   if (a.rel) {
-    await openLoc('scan:' + a.rel, e);
-    if (['ocr_sheets', 'ocr_box'].includes(j.kind)) toggleTextPane(true);
-    if (j.kind === 'ocr_sheets' && a.ids) { selectIds(a.ids.filter(id => S.st?.sheets.some(x => x.id === id))); renderSide(); renderTextPane(); draw(); }
-    return;
+    // una lettura: quel che ha letto, fatto vedere (le parti lette; un riquadro: i testi della scansione)
+    if (j.kind === 'ocr_sheets') return openRevealed(a.rel, a.ids?.length ? { ids: a.ids } : { all: true }, e);
+    if (j.kind === 'ocr_box') return openRevealed(a.rel, { all: true }, e);
+    return openLoc('scan:' + a.rel, e);
   }
   if (['read', 'readcuts'].includes(j.kind)) {
     // un lavoro di lettura: quel che ha letto, col suo testo; uno solo nell'editor con il pannello del testo,
     // piu' d'uno nel lettore dei testi (il testo di adesso, dalla libreria: anche le correzioni fatte dopo)
     const rels = [...new Set([...(j.result || []).map(d => d.rel), ...(a.rels || [])].filter(r => typeof r === 'string'))];
-    if (rels.length === 1) { await openLoc('scan:' + rels[0], e); toggleTextPane(true); return; }
+    if (rels.length === 1) return openRevealed(rels[0], { all: true }, e);
     if (rels.length) {
       const docs = await Promise.all(rels.map(async rel => {
         // un taglio: i testi della sua parte; una scansione: quelli delle sue parti e aree, e quello della pagina intera
