@@ -76,6 +76,12 @@ through pandoc and EasyPrint without losing a character (tables, interrupted tab
 once; text written into a cut keeps its previews. Tabs opened from an item go behind, as in a browser. Scan files
 are never written to (only cuts carry text).
 
+**Library like Eagle (November 2026):** import folders watched while the studio is open (move or copy, a repeat
+recognised under any name); no folder tree: sources and cuts by series and place, To check and Inbox the only folders
+left; a series is renamed (only the name: new scans still arrive in it) or moved to the Trash whole; the library's own
+settings (reader, what travels, Trash days, archive, cut format, journal, import folders) live in the library;
+"Show in the library" and every jump to a text light the target with a yellow glow until the next click.
+
 ## Next (library)
 
 1. **Library autonomy:** the library package holds everything that belongs to it: files (originals and cuts as
