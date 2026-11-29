@@ -589,6 +589,25 @@ class BridgeTest(unittest.TestCase):
         self.assertTrue(os.path.exists(core.abspath(self.rel)))
         self.assertEqual([x['items'] for x in bridge.series_list(lib) if x['uuid'] == card['uuid']], [n])
 
+    def test_the_library_keeps_its_own_settings(self):
+        # lettore, cosa viaggia, cestino...: nella libreria (vanno con lei su un altro Mac); scanner e finestra restano del Mac.
+        # La prima volta quelle che il Mac aveva ci passano
+        import json as _j
+        from studio.library import bridge
+        from studio import core
+        p = os.path.join(core.DATA, 'settings.json')
+        _j.dump({'ocr_engine': 'ollama:glm-ocr', 'scan_res': 600}, open(p, 'w'))
+        lib = bridge.library()
+        self.assertEqual(core.settings()['ocr_engine'], 'ollama:glm-ocr')             # passata nella libreria
+        core.save_settings({'ocr_engine': 'vision', 'trash_days': 30, 'scan_res': 1200})
+        own = _j.loads(lib.db.execute("SELECT value FROM setting WHERE key = 'studio'").fetchone()[0])
+        self.assertEqual((own['ocr_engine'], own['trash_days']), ('vision', 30))
+        mac = _j.load(open(p))
+        self.assertEqual(mac['scan_res'], 1200)                                        # del Mac
+        self.assertNotIn('trash_days', mac)
+        _j.dump(dict(mac, ocr_engine='mlx:other'), open(p, 'w'))                       # il Mac non la cambia piu'
+        self.assertEqual(core.settings()['ocr_engine'], 'vision')
+
     def test_text_is_never_written_into_a_scan(self):
         # i tagli si', una scansione mai (nemmeno nei metadati): cosi' erano cambiate tre fonti
         from studio import core

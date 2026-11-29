@@ -22,7 +22,7 @@ def series_of(rel):
 
 
 def library_path():
-    p = core.settings().get('library') or os.path.join(core.ROOT, core.sc.PACKAGE)
+    p = core.settings(local=True).get('library') or os.path.join(core.ROOT, core.sc.PACKAGE)
     return os.path.expanduser(p)
 
 
@@ -39,6 +39,38 @@ def library(create=True):
             else:
                 return None
         return _lib
+
+
+# ---------------------------------------------------------------- impostazioni della libreria
+# (core.LIBRARY_KEYS: lettore, lettura a ogni taglio, cosa viaggia, cestino, archivio, formato dei tagli) in una riga
+# 'studio' della tabella setting. La prima volta ci passano quelle che questo Mac aveva (si spostano, una volta)
+def _own_settings(mac):
+    lib = library(create=False)
+    if not lib:
+        return None
+    r = lib.db.execute("SELECT value FROM setting WHERE key = 'studio'").fetchone()
+    if r:
+        return json.loads(r[0])
+    with lib.db:
+        lib.db.execute("INSERT OR IGNORE INTO setting (key, value) VALUES ('studio', ?)", (json.dumps(mac),))
+    lib.log('settings', 'library', lib.meta('uuid'), moved_in=sorted(mac))
+    return json.loads(lib.db.execute("SELECT value FROM setting WHERE key = 'studio'").fetchone()[0])
+
+
+def _put_own_settings(new):
+    lib = library(create=False)
+    if not lib:
+        return False
+    with lib.db:
+        r = lib.db.execute("SELECT value FROM setting WHERE key = 'studio'").fetchone()
+        cur = json.loads(r[0]) if r else {}
+        cur.update(new)
+        lib.db.execute("INSERT OR REPLACE INTO setting (key, value) VALUES ('studio', ?)", (json.dumps(cur),))
+    lib.log('settings', 'library', lib.meta('uuid'), **{k: (v if not isinstance(v, (dict, list)) else '…') for k, v in new.items()})
+    return True
+
+
+core.LIBRARY_HOOK = (_own_settings, _put_own_settings)
 
 
 def rel_of(lib, asset):

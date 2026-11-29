@@ -1420,7 +1420,16 @@ def set_autocut(on):
         open(f, 'w').write('the agent files new scans into originals/ but does not cut them (Scan Studio > Settings)\n')
 
 
-def settings():
+# le impostazioni che sono della libreria (come si legge, cosa viaggia con i tagli, il cestino, l'archivio, il formato
+# dei tagli): stanno nella libreria e vanno con lei su un altro Mac; le altre (finestra, scanner, modelli) sono di
+# questo Mac, in studio-data/settings.json. La libreria le da' con LIBRARY_HOOK (get, put), messo da bridge
+LIBRARY_KEYS = ('ocr_engine', 'ocr_on_export', 'ocr_on_export_engine', 'travel', 'trash_days', 'archive_url',
+                'export_format', 'keep_16bit')
+LIBRARY_HOOK = None
+
+
+def settings(local=False):
+    # local: solo quelle di questo Mac (per trovare la libreria stessa)
     p = os.path.join(DATA, 'settings.json')
     s = dict(DEFAULT_SETTINGS)
     s['autocut'] = autocut()
@@ -1432,21 +1441,42 @@ def settings():
             mine = {}
     else:
         mine = {}
-    if sc.PACKED and 'export_format' not in mine:
+    own = None
+    if not local and LIBRARY_HOOK:
+        try:
+            own = LIBRARY_HOOK[0]({k: mine[k] for k in LIBRARY_KEYS if k in mine})
+        except Exception:
+            own = None
+        if own:
+            s.update({k: v for k, v in own.items() if k in LIBRARY_KEYS})
+    if sc.PACKED and 'export_format' not in mine and 'export_format' not in (own or {}):
         s['export_format'] = 'jxl'                # nella libreria i tagli sono JPEG XL senza perdita, come gli originali
     return s
 
 
 def save_settings(new):
-    s = settings()
     if 'autocut' in new:
         set_autocut(bool(new['autocut']))
-    s.update({k: v for k, v in new.items() if k in DEFAULT_SETTINGS})
+    new = {k: v for k, v in new.items() if k in DEFAULT_SETTINGS}
+    lib_part = {k: v for k, v in new.items() if k in LIBRARY_KEYS}
+    stored = False
+    if lib_part and LIBRARY_HOOK:
+        try:
+            stored = LIBRARY_HOOK[1](lib_part)
+        except Exception:
+            stored = False
     p = os.path.join(DATA, 'settings.json')
+    try:
+        mine = json.load(open(p))
+    except (OSError, ValueError):
+        mine = {}
+    mine.update(new)
+    if stored:                                    # quelle della libreria non restano anche qui
+        mine = {k: v for k, v in mine.items() if k not in LIBRARY_KEYS}
     with open(p + '.part', 'w') as f:
-        json.dump(s, f, indent=1)
+        json.dump(mine, f, indent=1)
     os.replace(p + '.part', p)
-    return s
+    return settings()
 
 
 def batch_of(rel):

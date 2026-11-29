@@ -47,6 +47,13 @@ place; a side without a place of its own takes the object's.
   stay exactly as they were.
 - Library › Check reports an object with fewer than two parts.
 
+## Settings that belong to the library
+
+The library keeps its own settings, so they travel with it to another Mac: the reader used for text and
+reading at every cut, what travels with exported cuts, the days the Trash keeps things, the archive link, the
+format of new cuts, the journal folder and the import folders. Scanner, window and model settings belong to
+this Mac. The first time, the settings this Mac had are moved into the library.
+
 ## Files inside the library
 
 At first sources and cuts are folders next to the inbox (`originals/`, `cut/`). **Move files in…** (top of
