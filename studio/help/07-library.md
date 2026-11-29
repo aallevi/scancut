@@ -19,6 +19,9 @@ as a folder of originals or cuts (a saved tab, the end of a scan) opens its seri
 
 The panel on the right shows where a file belongs: its source, its parts, their cuts and texts.
 
+**Show in the library** (in the Text pane, or "its source" links) opens the source in its series, selected and
+lit with a yellow glow until you click or press a key.
+
 ## Many cuts at once
 
 Select cuts in Library › Cuts (⌘-click, ⇧-click, ⌘A). The Batch menu and the pane offer: Read text…, turn

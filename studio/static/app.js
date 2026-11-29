@@ -360,7 +360,7 @@ async function libLoadNow() {
   if (!LIB.items.length) g.append(h('div', { class: 'empty' }, LIB.q ? 'Nothing matches.' : 'Empty.'));
   LIB.picks = new Set([...LIB.picks].filter(u => LIB.items.some(x => x.uuid === u)));
   const busy = busyRels();
-  for (const [i, it] of LIB.items.entries()) g.append(h('div', { class: 'thumb' + (LIB.picks.has(it.uuid) || LIB.sel === it.uuid ? ' sel' : '') + (it.thumb && busy.has(it.thumb) ? ' working' : ''), 'data-rel': it.thumb || '', title: it.title,
+  for (const [i, it] of LIB.items.entries()) g.append(h('div', { class: 'thumb' + (LIB.picks.has(it.uuid) || LIB.sel === it.uuid ? ' sel' : '') + (LIB.reveal === it.uuid ? ' reveal' : '') + (it.thumb && busy.has(it.thumb) ? ' working' : ''), 'data-rel': it.thumb || '', 'data-uuid': it.uuid, title: it.title,
       onclick: e => libPickItem(e, it, i), ondblclick: e => libOpen(it.uuid, e),
       oncontextmenu: e => { e.preventDefault(); const el = e.currentTarget; menu(el, [{ label: 'Open', do: () => { libSelect(it.uuid).then(() => libOpen(it.uuid)); } }, refreshItem(el)]); } },
     h('div', { class: 'badges' }, it.texts ? h('span', { class: 'badge studio', title: 'Has text' }, 'T') : null,
@@ -578,6 +578,22 @@ function libPickItem(e, it, i) {
   if (LIB.picks.size === 1) return libSelect([...LIB.picks][0], true);
   LIB.sel = null; LIB.detail = null; renderSide();
 }
+// "Show in the library": la fonte nella sua serie, scelta e fatta vedere con un riflesso giallo finche' non si fa
+// altro (un clic o un tasto, ovunque)
+async function libReveal(uuid) {
+  const d = await api.get('library/item', { uuid }).catch(() => null);
+  LIB.mode = 'objects'; store('libmode', 'objects'); LIB.q = ''; LIB.place = null; LIB.series = d?.item?.series_uuid || null;
+  LIB.cut = null; LIB.picks = new Set([uuid]); LIB.sel = uuid; LIB.reveal = uuid;
+  await go('library', LIB.series ? 'series:' + LIB.series : 'view:library'); renderNav();
+  for (let i = 0; i < 80 && LIB.reveal === uuid; i++) {          // la griglia arriva dopo la pagina
+    const el = document.querySelector(`#libgrid .thumb[data-uuid="${uuid}"]`);
+    if (el) { el.classList.add('reveal'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); break; }
+    await new Promise(r => setTimeout(r, 100));
+  }
+  libSelect(uuid);
+  const done = () => { LIB.reveal = null; $$('.thumb.reveal').forEach(x => x.classList.remove('reveal')); removeEventListener('mousedown', done, true); removeEventListener('keydown', done, true); };
+  addEventListener('mousedown', done, true); addEventListener('keydown', done, true);
+}
 async function libSelect(uuid, picked) {
   if (!picked) { LIB.picks = new Set([uuid]); }
   LIB.sel = uuid; LIB.detail = await api.get('library/item', { uuid }).catch(() => null);
@@ -693,7 +709,7 @@ function sideLibrary(side) {
     side.append(group(c.name,
       c.rel ? h('div', { style: { textAlign: 'center' } }, h('img', { src: `/api/thumb?${qs({ rel: c.rel, size: 512 })}&v=${PREV_V}`, style: { maxWidth: '100%', maxHeight: '260px', background: bgCss() } })) : null,
       h('div', { class: 'small muted' }, `${c.width} × ${c.height} px${c.dpi ? ` · ${Math.round(c.dpi)} dpi` : ''} · ${c.sha256.slice(0, 12)}…`),
-      h('div', { class: 'small' }, 'From ', h('a', { href: '#', onclick: e => { e.preventDefault(); libMode('objects'); libSelect(c.item); } }, c.title), c.region ? h('span', {}, ' › ', h('span', { class: 'sw', style: { display: 'inline-block', width: '9px', height: '9px', background: c.region.color, marginRight: '4px' } }), c.region.label) : null)),
+      h('div', { class: 'small' }, 'From ', h('a', { href: '#', onclick: e => { e.preventDefault(); libReveal(c.item); } }, c.title), c.region ? h('span', {}, ' › ', h('span', { class: 'sw', style: { display: 'inline-block', width: '9px', height: '9px', background: c.region.color, marginRight: '4px' } }), c.region.label) : null)),
       group(`Texts (${c.texts.length})`, ...(c.texts.length ? c.texts.map(t => h('div', { class: 'libregion', style: { borderLeftColor: c.region?.color || '#ccc' } },
         h('div', { class: 'small lrtext' }, t.plain || '(no text found)'), h('div', { class: 'small muted' }, `${t.model || t.engine}${t.corrected_version ? ` · corrected ×${t.corrected_version}` : ''}${t.earlier ? ` · ${t.earlier} earlier reading(s) kept` : ''}`)))
         : [h('div', { class: 'small muted' }, 'No text read for this part yet.')])),
@@ -1438,7 +1454,7 @@ function renderTextPane() {
       isLibArea(t) ? h('span', { class: 'x', title: 'Remove this area (kept in the history)', onclick: () => removeLibArea(t) }, '✕') : null),
     h('textarea', { rows: Math.min(14, Math.max(3, (t.plain || '').split('\n').length + 1)), spellcheck: false, placeholder: isLibArea(t) ? '(no text found in this area)' : '(read whole: no text found)',
       onchange: async e => { await api.post('library/correct', { reading: t.reading, text: e.target.value }); t.plain = e.target.value; t.version++; status('Text corrected: saved in the library, on its scan and in its cuts'); renderTextPane(); renderMirror(); } }, t.plain || ''),
-    t.item ? h('div', { class: 'small' }, h('a', { href: '#', onclick: e => { e.preventDefault(); LIB.mode = 'objects'; go('library').then(() => libSelect(t.item)); } }, 'Show in the library')) : null));
+    t.item ? h('div', { class: 'small' }, h('a', { href: '#', onclick: e => { e.preventDefault(); libReveal(t.item); } }, 'Show in the library')) : null));
   pane.append(
     h('div', { class: 'tph' }, h('b', {}, 'Text'),
       h('label', { class: 'small', style: { marginLeft: '12px' }, title: 'A second view the size of the scan: each text where it is on the page, in its sheet’s colour' }, h('input', { type: 'checkbox', checked: S.textView, onchange: e => toggleTextView(e.target.checked) }), ' Side by side'),
@@ -2032,7 +2048,7 @@ function whereGroup() {
   const w = S.where; if (!w?.known) return null;
   const link = (label, fn, title) => h('a', { href: '#', title: title || 'Click: here · ⌘-click: new tab', onclick: e => { e.preventDefault(); fn(e); } }, label);
   if (w.role === 'cutout') return group('Cut',
-    h('div', { class: 'small' }, 'Cut of ', link(w.title, () => { LIB.mode = 'objects'; go('library').then(() => libSelect(w.item)); }, 'Its source in the library'),
+    h('div', { class: 'small' }, 'Cut of ', link(w.title, () => libReveal(w.item), 'Its source in the library'),
       w.part ? h('span', {}, ' › ', h('span', { class: 'sw', style: { display: 'inline-block', width: '9px', height: '9px', background: w.color, margin: '0 4px' } }), w.part) : null),
     h('div', { class: 'btns' },
       w.original ? h('button', { class: 'btn small default', title: 'Click: here · ⌘-click: new tab', onclick: async e => { await openLoc('scan:' + w.original, e); if (w.part_id && S.st?.sheets.some(x => x.id === w.part_id)) { selectIds([w.part_id]); renderSide(); draw(); } } }, 'Open source (its part selected)')
@@ -2040,7 +2056,7 @@ function whereGroup() {
     w.original && w.part_id && cutOfPart() ? h('div', { class: 'btns' }, h('button', { class: 'btn default', title: 'Opens the scan on this part only (the real pixels are there): add back or cut away, then Done', onclick: () => editPart() }, 'Edit its part')) : null,
     w.object ? objectLine(w.object) : null);
   return group('In the library',
-    h('div', { class: 'small' }, link(w.title || 'Its source', () => { LIB.mode = 'objects'; go('library').then(() => libSelect(w.item)); }, 'Its source in the library'),
+    h('div', { class: 'small' }, link(w.title || 'Its source', () => libReveal(w.item), 'Its source in the library'),
       ` · ${w.cuts?.length || 0} cut${(w.cuts || []).length === 1 ? '' : 's'}`),
     (w.cuts || []).length ? h('div', { class: 'wcuts' }, ...w.cuts.filter(c => c.rel).map(c => h('img', { title: c.name + ' · click: open', src: `/api/thumb?${qs({ rel: c.rel, size: 256 })}&v=${PREV_V}`, style: { background: bgCss() },
       onclick: e => openLoc('scan:' + c.rel, e) }))) : null);
