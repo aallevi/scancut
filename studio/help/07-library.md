@@ -47,6 +47,12 @@ place; a side without a place of its own takes the object's.
   left, right, or your own word) and a name.
 - **Separate**: from the object's pane (a side, or all). An object left with one part dissolves; the parts
   stay exactly as they were.
+- **See all its sides**: double-click the object's tile among the cuts (or the "object" link beside a
+  side, or View all sides in its menu). The main view shows every side, **One after the other** (each full
+  width, one under the other) or **Side by side** (the same height, next to each other); the choice is
+  remembered. A click on a side opens it in the editor.
+- **Turn** any cut, or all the cuts of a source, from its thumbnail's right-click menu (Turn left, Turn
+  right): it runs in the background, the thumbnail spins meanwhile.
 - Library › Check reports an object with fewer than two parts.
 
 ## Settings that belong to the library
