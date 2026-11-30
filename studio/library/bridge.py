@@ -1672,6 +1672,30 @@ def text_list(lib, q=None, limit=500, series=None, place=None):
     return out
 
 
+def object_hits(lib, words, limit=8):
+    # la casella di ricerca: gli oggetti (parti unite, lo stesso pezzo di carta) per il loro nome, le note, i lati,
+    # i nomi e le etichette delle parti e i testi delle parti: tutte le parole, anche sparse fra i lati
+    words = [w.lower() for w in words if w]
+    if not words:
+        return []
+    out = []
+    for o in lib.db.execute("SELECT id, uuid, title, notes FROM item WHERE kind = 'object' AND trashed_at IS NULL ORDER BY modified_at DESC").fetchall():
+        sides = lib.db.execute("SELECT p.side, p.title, g.label, g.id AS rid, s.title AS stitle FROM item p JOIN region g ON g.id = p.region_id "
+                               "JOIN item s ON s.id = p.parent_id WHERE p.object_id = ? AND p.trashed_at IS NULL ORDER BY p.object_position, p.id", (o['id'],)).fetchall()
+        texts = [r[0] for x in sides for r in lib.db.execute(
+            "SELECT plain FROM current_text WHERE region_id = ? OR region_id IN (SELECT id FROM region WHERE parent_id = ? AND removed_at IS NULL)", (x['rid'], x['rid']))]
+        names = '\n'.join([o['title'] or '', o['notes'] or ''] + [' '.join(filter(None, (x['side'], x['title'], x['label'], x['stitle']))) for x in sides])
+        hay = (names + '\n' + '\n'.join(t or '' for t in texts)).lower()
+        if not all(w in hay for w in words):
+            continue
+        i = hay.find(words[0])
+        out.append({'uuid': o['uuid'], 'title': o['title'] or 'Object', 'sides': [x['side'] or x['label'] or '?' for x in sides],
+                    'snippet': '' if i < len(names) else hay[max(0, i - 40): i + 80].replace('\n', ' ').strip()})
+        if len(out) >= limit:
+            break
+    return out
+
+
 def text_hits(lib, words, limit=8):
     # la casella di ricerca in alto: parti per etichetta e per testo, comprese le aree di testo dentro una
     # parte (le strisce lette con "Read a box"). Ogni risultato dice la sua fonte, la parte da scegliere e il

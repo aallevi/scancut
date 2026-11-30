@@ -93,9 +93,9 @@ def find(q, k=8):
 
 
 def search(q, limit=8):
-    # la casella in alto: sorgenti e tagli per nome (tutte le cartelle), parti per nome e testo, aiuto
+    # la casella in alto: sorgenti e tagli per nome (tutte le cartelle), oggetti, parti per nome e testo, aiuto
     words = _words(q)
-    out = {'files': [], 'text': [], 'help': []}
+    out = {'files': [], 'objects': [], 'text': [], 'help': []}
     if not words:
         return out
     for top in ('originals', 'cut', 'failed', 'inbox'):
@@ -114,6 +114,7 @@ def search(q, limit=8):
     lib = bridge.library(create=False)
     if lib:
         out['text'] = bridge.text_hits(lib, words, limit)
+        out['objects'] = bridge.object_hits(lib, words, 5)
     if len(q) > 2:
         out['help'] = [{'id': h['id'], 'title': h['title'], 'chapter': h['chapter'], 'snippet': h['snippet']} for h in find(q, k=5) if h['score'] > 0.2]
     return out

@@ -416,12 +416,12 @@ async function libLoadCutouts() {
   const g = $('#libgrid'); if (!g) return;
   g.innerHTML = '';
   if (!list.length) g.append(h('div', { class: 'empty' }, LIB.q ? 'Nothing matches.' : 'No cuts yet: open a source, find its parts, Cut.'));
-  for (const c of list) if (c.group) g.append(h('div', { class: 'thumb' + (LIB.picks.has(c.uuid) ? ' sel' : ''), title: `${c.name}: one object, ${c.cuts.length} sides (double-click opens the first)`, onclick: e => libPickCut(e, c), ondblclick: e => c.rel && openLoc('scan:' + c.rel, e),
+  for (const c of list) if (c.group) g.append(h('div', { class: 'thumb' + (LIB.picks.has(c.uuid) ? ' sel' : '') + (LIB.reveal === c.uuid ? ' reveal' : ''), 'data-uuid': c.uuid, title: `${c.name}: one object, ${c.cuts.length} sides (double-click opens the first)`, onclick: e => libPickCut(e, c), ondblclick: e => c.rel && openLoc('scan:' + c.rel, e),
       oncontextmenu: e => { e.preventDefault(); const el = e.currentTarget; menu(el, [...c.cuts.map(x => ({ label: `Open ${x.object.side || x.name}`, do: () => openLoc('scan:' + x.rel) })), refreshItem(el)]); } },
     h('div', { class: 'badges' }, h('span', { class: 'badge obj', title: 'One object: these cuts are the same piece of paper' }, `⧉ ${c.cuts.length}`), c.texts.length ? h('span', { class: 'badge studio', title: `${c.texts.length} text(s)` }, `T ${c.texts.length}`) : null),
     h('div', { class: 'pic mosaic n' + Math.min(4, c.cuts.length) }, ...c.cuts.slice(0, 4).map(x => h('img', { src: `/api/thumb?${qs({ rel: x.rel, size: thumbPx() })}&v=${PREV_V}&s=${x.sha256.slice(0, 8)}`, loading: 'lazy', draggable: 'false', title: x.object.side || x.name, style: { background: bgCss() } }))),
     h('div', { class: 'cap' }, c.name, h('small', {}, c.cuts.map(x => x.object.side || x.name).join(' · ')), c.kept?.address ? h('small', { class: 'addr', title: c.kept.path }, c.kept.address) : null)));
-  else g.append(h('div', { class: 'thumb' + (LIB.picks.has(c.uuid) ? ' sel' : ''), 'data-rel': c.rel || '', title: c.name + ' (double-click opens this cut)', onclick: e => libPickCut(e, c), ondblclick: e => c.rel && openLoc('scan:' + c.rel, e),
+  else g.append(h('div', { class: 'thumb' + (LIB.picks.has(c.uuid) ? ' sel' : '') + (LIB.reveal === c.uuid ? ' reveal' : ''), 'data-uuid': c.uuid, 'data-rel': c.rel || '', title: c.name + ' (double-click opens this cut)', onclick: e => libPickCut(e, c), ondblclick: e => c.rel && openLoc('scan:' + c.rel, e),
       oncontextmenu: e => { e.preventDefault(); const el = e.currentTarget; menu(el, [...(c.rel ? [{ label: 'Open', do: () => openLoc('scan:' + c.rel) }, { label: 'Open in new tab', do: () => newTab('scan:' + c.rel) }] : []), refreshItem(el)]); } },
     h('div', { class: 'badges' }, c.texts.length ? h('span', { class: 'badge studio', title: `${c.texts.length} text(s)` }, `T ${c.texts.length}`) : null),
     h('div', { class: 'pic' }, c.rel ? h('img', { src: `/api/thumb?${qs({ rel: c.rel, size: thumbPx() })}&v=${PREV_V}&s=${c.sha256.slice(0, 8)}`, loading: 'lazy', draggable: 'false', style: { background: bgCss() } }) : null),
@@ -583,6 +583,21 @@ async function libReveal(uuid, regionUuid) {
   }
   await libSelect(uuid);
   if (regionUuid) $(`#side [data-region="${regionUuid}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  untilAction();
+}
+// un oggetto nella libreria: la sua tessera fra i tagli (tutte le serie: i lati possono venire da scansioni diverse), accesa
+async function libRevealObject(ou) {
+  const key = 'obj:' + ou;
+  LIB.mode = 'cutouts'; store('libmode', 'cutouts'); LIB.q = ''; LIB.place = null; LIB.series = null;
+  LIB.picks = new Set([key]); LIB.reveal = key; LIB.hilite = null;
+  await go('library', 'view:library'); renderNav();
+  for (let i = 0; i < 80 && LIB.reveal === key; i++) {
+    const el = document.querySelector(`#libgrid .thumb[data-uuid="${key}"]`);
+    if (el) { el.classList.add('reveal'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); break; }
+    await new Promise(r => setTimeout(r, 100));
+  }
+  const c = (LIB.cuts || []).find(x => x.uuid === key);
+  if (c) await libSelectCut(c, true); else return objectDialog(ou);       // un oggetto senza tagli ancora: le sue righe
   untilAction();
 }
 // il vetro giallo resta finche' non si fa altro: il primo clic o tasto, ovunque, lo spegne (libreria ed editor)
@@ -1009,12 +1024,14 @@ function searchBox() {
   async function run() {
     const q = inp.value.trim(), my = ++seq;
     if (!q) { pop.classList.remove('on'); items = []; return; }
-    const r = await api.get('search', { q }).catch(() => ({ files: [], text: [], help: [] }));
+    const r = await api.get('search', { q }).catch(() => ({ files: [], objects: [], text: [], help: [] }));
     if (my !== seq) return;
     items = [];
     const sect = (title, list) => { if (list.length) { pop.append(h('div', { class: 'sh' }, title)); list.forEach(x => { items.push(x); pop.append(h('div', { class: 'si', onmousedown: e => { e.preventDefault(); pop.classList.remove('on'); x.do(e); } }, x.label, x.sub ? h('small', {}, x.sub) : null)); }); } };
     pop.innerHTML = '';
     sect('Scans and cuts', r.files.map(f => ({ label: f.name, sub: f.rel.split('/').slice(0, -1).join(' › '), do: e => (e?.metaKey ? newTab('scan:' + f.rel, e) : openScan(f.rel)) })));
+    // un oggetto: la sua tessera fra i tagli, accesa
+    sect('Objects', (r.objects || []).map(o => ({ label: '⧉ ' + o.title, sub: o.sides.join(' · ') + (o.snippet ? ' · …' + o.snippet + '…' : ''), do: () => libRevealObject(o.uuid) })));
     // un testo trovato apre il taglio che lo mostra (⌘: in una scheda nuova); ⌥-clic, o senza taglio, la fonte
     // con la parte scelta. Le aree di testo dentro una parte (strisce lette con "Read a box") contano come la parte
     sect('Labels and text', r.text.map(t => ({

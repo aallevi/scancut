@@ -125,6 +125,35 @@ class ArchiveTest(unittest.TestCase):
         bridge.put(lib, items=[lib.db.execute("SELECT uuid FROM item WHERE kind = 'scan'").fetchone()[0]], category='document')
         self.assertEqual({r['category'] for r in archive.build(lib, texts='inline') if r['kind'] == 'part'}, {'document'})
 
+    def test_an_object_is_a_record_and_its_sides_are_part_of_it(self):
+        # fronte e retro uniti: l'oggetto e' il pezzo di carta (senza file), prima delle parti; ogni lato e' Part of
+        # la sua fonte e dell'oggetto; mandato due volte, nessun doppione. La ricerca in alto lo trova, anche per un testo
+        from studio import help as helpdocs
+        from studio.library import records as archive, bridge
+        lib = self.lib
+        regs = [r[0] for r in lib.db.execute("SELECT uuid FROM region WHERE kind = 'sheet' AND removed_at IS NULL AND parent_id IS NULL ORDER BY position")]
+        ou = bridge.join_parts(lib, regs, title='postcard', sides=['front', 'back'])
+        recs = archive.build(lib, items=[ou], texts='inline')
+        self.assertEqual([r['kind'] for r in recs], ['object', 'source', 'part', 'part'])
+        obj = recs[0]
+        self.assertEqual((obj['source_id'], obj['title'], obj['files']), (ou, 'postcard', []))
+        self.assertIn('front: guitar', obj['notes'])
+        src = recs[1]
+        for p in recs[2:]:
+            self.assertEqual(p['within'], [src['source_id'], ou])
+        self.assertIn('**Side of object:** front of postcard', recs[2]['notes'])
+        api = FakeDirectus()
+        self.assertEqual(archive.push(lib, recs, url='https://archive.test', client=api, log=lambda m: None)['created'], 4)
+        oid = next(r['id'] for r in api.records.values() if r['source_id'] == ou)
+        self.assertTrue(all({'wholes_id': oid} in r['within'] for r in api.records.values() if r['title'] == 'guitar'))
+        again = archive.push(lib, archive.build(lib, items=[ou]), url='https://archive.test', client=api, log=lambda m: None)
+        self.assertEqual(again['created'], 0)
+        hits = helpdocs.search('sketchbook')['objects']
+        self.assertEqual([(h['uuid'], h['sides']) for h in hits], [(ou, ['front', 'back'])])
+        self.assertIn('sketchbook', hits[0]['snippet'])
+        self.assertEqual(helpdocs.search('postcard back')['objects'][0]['snippet'], '')
+        self.assertEqual(helpdocs.search('postcard violin')['objects'], [])
+
     def test_package_and_push_without_duplicates(self):
         from studio.library import records as archive
         lib = self.lib

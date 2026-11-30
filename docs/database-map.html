@@ -247,6 +247,7 @@ code { font-family: var(--mono); font-size: 0.86em; }
 <table>
 <tr><th>Scan Studio</th><th>Archive record</th><th>Notes</th></tr>
 <tr><td>item kind=scan</td><td>category <code>scan</code>, no files</td><td>the “Part of” of its parts; originals stay in the library</td></tr>
+<tr><td>item kind=object</td><td>the piece of paper: its category (else its first side's), no files, its own place</td><td><code>source_id</code> = object uuid; each side is “Part of” its scan and of the object, its side in the notes</td></tr>
 <tr><td>item kind=part</td><td>its category (else the scan's, else <code>drawing</code>), the cut as <code>media</code></td><td><code>source = scanstudio</code>, <code>source_id</code> = part uuid: stable across re-cuts; the cut's uuid and checksum travel with the file</td></tr>
 <tr><td>current text of the part</td><td><code>inscriptions</code>, and/or its own <code>document</code> record</td><td>chosen when exporting</td></tr>
 <tr><td>item.date (EDTF)</td><td><code>date_start</code>, <code>date_end</code>, <code>date_text</code></td><td><code>2014-05?</code> becomes start 2014-05-01 and the text as written</td></tr>

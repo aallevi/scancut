@@ -8,6 +8,7 @@
 #   - una fonte (scansione)       -> categoria "scan", senza file (gli originali restano qui), i suoi fogli "Part of" lei
 #   - una parte (foglio tagliato) -> categoria sua o della fonte (di base "drawing"), il file del taglio, il testo in Inscriptions
 #   - un testo                    -> (a scelta) un record "document" suo, Part of la parte: cosi' un testo vive anche da solo
+#   - un oggetto (parti unite)    -> il pezzo di carta: senza file, con il suo posto; ogni lato (parte) Part of lui, col lato nelle note
 # Il pacchetto (cartella con records.json e i file) e' la stessa cosa dell'invio diretto: lo legge chi vuole.
 
 import os, re, json, time, shutil, subprocess, mimetypes, uuid as _uuid
@@ -132,6 +133,9 @@ def build(lib, items=None, regions=None, texts='inline', sources=True):
             continue
         if it['kind'] == 'part':
             part_ids.add(it['id'])
+        elif it['kind'] == 'object':
+            part_ids |= {r[0] for r in lib.db.execute("SELECT p.id FROM item p JOIN region g ON g.id = p.region_id WHERE p.object_id = ? AND p.kind = 'part' "
+                                                      "AND p.trashed_at IS NULL AND g.removed_at IS NULL", (it['id'],))}
         else:
             src_ids.add(it['id'])
             part_ids |= {r[0] for r in lib.db.execute("SELECT p.id FROM item p JOIN region g ON g.id = p.region_id WHERE p.parent_id = ? AND p.kind = 'part' "
@@ -142,6 +146,26 @@ def build(lib, items=None, regions=None, texts='inline', sources=True):
         if pid:
             part_ids.add(pid)
     out, seen_src = [], set()
+    # gli oggetti delle parti scelte, prima di loro: il pezzo di carta, i suoi lati Part of lui
+    objs = {}
+    for (oid,) in lib.db.execute(f"SELECT DISTINCT object_id FROM item WHERE object_id IS NOT NULL AND id IN ({','.join(map(str, part_ids)) or '-1'})"):
+        o = lib.db.execute("SELECT * FROM item WHERE id = ? AND kind = 'object' AND trashed_at IS NULL", (oid,)).fetchone()
+        if o:
+            objs[oid] = o
+    for o in objs.values():
+        sides = lib.db.execute("SELECT p.side, p.title, g.label, g.position FROM item p JOIN region g ON g.id = p.region_id WHERE p.object_id = ? "
+                               "AND p.trashed_at IS NULL ORDER BY p.object_position, p.id", (o['id'],)).fetchall()
+        first = lib.db.execute("SELECT region_id FROM item WHERE object_id = ? AND trashed_at IS NULL ORDER BY object_position, id LIMIT 1", (o['id'],)).fetchone()
+        cat = o['category'] or (effective_place(lib, first[0])[1] if first else None)
+        archive_place, place_name = _place_ref(lib, o['place_id'])
+        d0, d1, dt = _dates(o['date'])
+        out.append({'source': SOURCE, 'source_id': o['uuid'], 'lineage': f"{lib.meta('uuid')}/{o['uuid']}", 'kind': 'object', 'category': cat or DEFAULT_CATEGORY,
+                    'title': o['title'] or 'Object', 'date_start': d0, 'date_end': d1, 'date_text': dt, 'item': None, 'dimensions': None,
+                    'description': None, 'inscriptions': None, 'files': [], 'within': [], 'kept_in': archive_place, 'number': o['place_number'],
+                    'notes': _notes([('Scan Studio library', lib.meta('uuid')), ('Object', o['uuid']),
+                                     ('Sides', '; '.join(f"{x['side'] or '?'}: {x['title'] or x['label'] or 'part ' + str(x['position'] + 1)}" for x in sides)),
+                                     ('Place not yet in the archive', place_name if o['place_id'] and not archive_place else None), ('Notes', o['notes'])]),
+                    'rights': 'view', 'status': 'draft'})
     for pid in sorted(part_ids):
         p = lib.db.execute('SELECT * FROM item WHERE id = ?', (pid,)).fetchone()
         g = lib.db.execute('SELECT * FROM region WHERE id = ?', (p['region_id'],)).fetchone()
@@ -172,11 +196,13 @@ def build(lib, items=None, regions=None, texts='inline', sources=True):
                'description': None, 'inscriptions': text if texts in ('inline', 'both') else None,
                'files': [{'uuid': cut['uuid'], 'path': lib.asset_path(cut), 'sha256': cut['sha256'], 'name': cut['original_name'],
                           'width': cut['width'], 'height': cut['height']}] if cut else [],
-               'within': [s['uuid']] if sources else [], 'kept_in': archive_place, 'number': p['place_number'],
+               'within': ([s['uuid']] if sources else []) + ([objs[p['object_id']]['uuid']] if p['object_id'] in objs else []),
+               'kept_in': archive_place, 'number': p['place_number'],
                'notes': _notes([('Scan Studio library', lib.meta('uuid')), ('Lineage', line), ('Part of scan', s['title'] or a['original_name']), ('Part', g['label'] or f'part {g["position"] + 1}'),
                                 ('Region', g['uuid']), ('Cut SHA-256', cut['sha256'] if cut else None), ('Kept in (library)', ' › '.join(x for x in [kept.get('path')] if x) + (f' · {p["place_number"]}' if p['place_number'] else '') or None),
                                 ('Place not yet in the archive', place_name if place_id and not archive_place else None),
-                                ('Series', series[0] if series else None), ('Notes', p['notes'])]),
+                                ('Series', series[0] if series else None),
+                                ('Side of object', f"{p['side'] or '?'} of {objs[p['object_id']]['title'] or 'an object'}" if p['object_id'] in objs else None), ('Notes', p['notes'])]),
                'rights': 'view', 'status': 'draft'}
         out.append(rec)
         if texts in ('records', 'both') and text:
@@ -253,7 +279,8 @@ README = """# Scan Studio archive package
 `records.json` lists records for the archive (Directus `records` collection), one per source scan, per cut
 part and (optionally) per transcribed text. Every record carries `source` = `scanstudio` and `source_id` =
 its stable id in the Scan Studio library, so importing twice never makes duplicates. `within` lists the
-`source_id`s the record is part of (a part is within its scan; a text is within its part). `files` are the
+`source_id`s the record is part of (a part is within its scan, and within its object when it is one side of a piece of paper scanned more than
+once; a text is within its part). An `object` record is that piece of paper: no file, its own place. `files` are the
 cut images, named by their SHA-256 (`files/<sha256>.<ext>`). `kept_in` is the archive id of the place, when
 known; `number` its number there. `notes` is private provenance (library id, region id, checksums).
 Fields the studio owns on later imports: `inscriptions`, `dimensions`, `files`. Everything else is the
@@ -310,7 +337,7 @@ def push(lib, recs, url=None, token=None, log=print, progress=None, client=None)
                                                 **{'filter[source][_eq]': SOURCE})}
     kinds = {k['name'].casefold(): k['id'] for k in api.all('item_kinds', 'id,name')}
     done = {'created': 0, 'updated': 0, 'same': 0, 'files': 0}
-    order = {'source': 0, 'part': 1, 'text': 2}
+    order = {'source': 0, 'object': 0, 'part': 1, 'text': 2}
     recs = sorted(recs, key=lambda r: order.get(r['kind'], 9))
     ids = {}                                  # source_id -> id nell'archivio (per within)
     for i, r in enumerate(recs):
