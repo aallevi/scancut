@@ -135,6 +135,10 @@ input, textarea, select, button { font: inherit; color: inherit; }
 .thumb.working .pic::after { content: ''; position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -16px 0 0 -16px; border-radius: 50%;
   border: 3px solid rgba(255,255,255,.9); border-top-color: #2471c4; box-shadow: 0 0 0 2px rgba(0,0,0,.15); background: rgba(255,255,255,.6); animation: spin 1s linear infinite; }
 .thumb.working img { opacity: .55; }
+/* in coda: aspetta il suo turno in un lavoro (un orologio piccolo, niente giro) */
+.thumb.queued .pic { position: relative; }
+.thumb.queued .pic::after { content: '◷'; position: absolute; right: 6px; bottom: 4px; font-size: 15px; line-height: 1; color: #4a6a95;
+  background: rgba(255,255,255,.85); border-radius: 50%; padding: 1px 2px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .badge.obj { background: linear-gradient(#9b7ad8, #6a46b8); }
 .objline { color: #4b3a8a; margin-top: 2px; }

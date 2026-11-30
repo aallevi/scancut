@@ -716,15 +716,26 @@ VISION = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'vision_mask')
 
 def ai_labels(path, shape):
     out = os.path.join(ROOT, '.scancut', f'.mask-{os.getpid()}.png')
+    feed = None
     try:
-        r = subprocess.run([VISION, path, out], capture_output=True, text=True, timeout=120)
+        # un JPEG XL grande macOS lo decodifica lentissimo (minuti per un A4 a 600 dpi): a Vision va un PNG degli
+        # stessi pixel, con lo stesso profilo (djxl), nascosto e tolto subito
+        if path.lower().endswith('.jxl') and shutil.which('djxl'):
+            feed = os.path.join(ROOT, '.scancut', f'.vision-{os.getpid()}.png')
+            if subprocess.run(['djxl', path, feed, '--quiet'], capture_output=True, timeout=600).returncode == 0:
+                path = feed
+        try:
+            subprocess.run([VISION, path, out], capture_output=True, text=True, timeout=120)
+        except subprocess.TimeoutExpired:
+            return None                             # Vision non risponde: resta il risultato classico
         if not os.path.exists(out):
             return None
         lab = np.asarray(Image.open(out))
         return lab if lab.shape == shape else None
     finally:
-        if os.path.exists(out):
-            os.remove(out)
+        for f in (out, feed):
+            if f and os.path.exists(f):
+                os.remove(f)
 
 
 def cut_scan_ai(path, rgb, ppm):

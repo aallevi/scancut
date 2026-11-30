@@ -44,7 +44,7 @@ class Jobs:
         return j
 
     # domande, download e testo dei fogli non aspettano in coda dietro un batch (e viceversa)
-    BESIDE = ('claude', 'install', 'ocr_sheets', 'read', 'readcuts')
+    BESIDE = ('claude', 'install', 'ocr_sheets', 'read', 'readcuts', 'rotate')
 
     def track(self, kind, **args):
         # un'operazione fatta subito (Detect, SAM, Export dall'editor...) compare lo stesso fra i lavori
@@ -104,6 +104,7 @@ class Jobs:
             if j['status'] == 'cancelled':
                 break
             start = j['done']
+            j['now'] = rel                                  # gira solo la miniatura di questa; le altre aspettano
             try:
                 j['current'] = os.path.basename(rel) + ' · detect'
                 st, meta = core.detect(rel, a.get('engine', 'auto'), a.get('params') or {})
@@ -118,6 +119,18 @@ class Jobs:
             except Exception as e:
                 say(f'{rel}: ERROR {e}')
             j['done'] = start + (2 if a.get('export') else 1)
+
+    def do_rotate(self, j, say):
+        # girare un taglio aperto (senza perdita): un JPEG XL grande si ricodifica per minuti, quindi va dietro le quinte;
+        # la miniatura gira, si puo' andare altrove, alla fine l'editor lo riapre girato. Un giro alla volta (files_lock)
+        a = j['args']
+        j['result'] = []
+        for rel in a['rels']:
+            j['now'] = rel; j['current'] = os.path.basename(rel)
+            done = bridge.rotate_cutouts([rel], int(a.get('deg', 90)))
+            j['result'].append({'from': rel, 'to': done[0] if done else rel})
+            say(f'{rel}: rotated {a.get("deg", 90)}°' + (f' into {done[0]}' if done and done[0] != rel else ''))
+            j['done'] += 1
 
     def do_preview(self, j, say):
         # anteprima del letto intero, veloce (75 dpi): per scegliere le aree
@@ -300,7 +313,7 @@ class Jobs:
         for i, rel in enumerate(a['rels']):
             if j['status'] == 'cancelled':
                 break
-            j['current'] = os.path.basename(rel)
+            j['current'] = os.path.basename(rel); j['now'] = rel
             def prog(k, m, i=i):
                 j['pct'] = (i + k / m) / n * 100
                 j['current'] = f'{os.path.basename(rel)} · part {k} of {m}'
@@ -371,7 +384,7 @@ class Jobs:
         for rel in j['args']['rels']:
             if j['status'] == 'cancelled':
                 break
-            j['current'] = os.path.basename(rel)
+            j['current'] = os.path.basename(rel); j['now'] = rel
             w = bridge.cut(rel, log=say)
             for x in w:
                 say(f'{x["status"]}: {core.relpath(x["path"])}')
@@ -1258,7 +1271,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send({'ok': True})
         if path == 'jobs':
             kind = b.pop('kind')
-            if kind not in ('readcuts', 'libimport', 'switch', 'batch', 'export', 'read', 'ocr_sheets', 'claude', 'pull', 'preview', 'scan', 'install', 'archive', 'multipage'):
+            if kind not in ('readcuts', 'libimport', 'switch', 'batch', 'export', 'read', 'ocr_sheets', 'claude', 'pull', 'preview', 'scan', 'install', 'archive', 'multipage', 'rotate'):
                 return self.send({'error': 'unknown job kind'}, code=400)
             return self.send(JOBS.public(JOBS.add(kind, **b)))
         if path == 'jobs_clear':

@@ -47,6 +47,7 @@ const I = {
   folder: '<svg class="ico" viewBox="0 0 16 16"><defs><linearGradient id="vfb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fde49a"/><stop offset="1" stop-color="#e6b74f"/></linearGradient><linearGradient id="vff" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff0b8"/><stop offset="1" stop-color="#ecc160"/></linearGradient></defs><path d="M6 2.5h2.5l.7.8h3.8v11.2H6z" fill="url(#vfb)" stroke="#b8862a" stroke-width=".8" stroke-linejoin="round"/><path d="M3 4l3.5-1.6v12.4L3 15z" fill="url(#vff)" stroke="#b8862a" stroke-width=".8" stroke-linejoin="round"/><rect x="10.3" y="11" width="1.8" height="2.4" fill="#fff"/></svg>',
   folderBig: '<svg class="ico" viewBox="0 0 64 64"><defs><linearGradient id="vfB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fde6a2"/><stop offset="1" stop-color="#ecc163"/></linearGradient><linearGradient id="vfF" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff1bd"/><stop offset=".6" stop-color="#f8da82"/><stop offset="1" stop-color="#eabf5e"/></linearGradient><linearGradient id="vfS" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5c4313" stop-opacity=".35"/><stop offset="1" stop-color="#5c4313" stop-opacity="0"/></linearGradient><radialGradient id="vfG" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#000" stop-opacity=".25"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient><clipPath id="vfC"><path d="M16 9.5h33.6v49.6l-33.6 2z"/></clipPath></defs><ellipse cx="38" cy="60.5" rx="25" ry="2.4" fill="url(#vfG)"/><path d="M15 7.6q0-1.6 1.6-1.6h7.6l2 2.2h22.6q2 0 2 2V42h2.4q1 0 1 1v15.4q0 1-1 1.1l-36.6 2q-1.6.1-1.6-1.5z" fill="url(#vfB)" stroke="#c4952f" stroke-width=".8" stroke-linejoin="round"/><path d="M50.8 10.5V41.6" stroke="#b07f22" stroke-width="1" opacity=".55"/><g clip-path="url(#vfC)"><!--pages--><rect x="28" y="6" width="9" height="56" fill="url(#vfS)"/></g><rect x="52.2" y="46.5" width="2.2" height="9.5" rx=".4" fill="#fff" stroke="#d4c49e" stroke-width=".4"/><rect x="52.5" y="53" width="1.6" height="1.8" fill="#3d8fe0"/><path d="M14.2 8.4l13.6 5q1.2.4 1.2 1.6V39.5l-2.4 2.6v20.6q0 1.1-1.1.8L15 60.6q-.8-.2-.8-1.1z" fill="url(#vfF)" stroke="#c4952f" stroke-width=".8" stroke-linejoin="round"/><path d="M15.4 9.6v50" stroke="#e2b553" stroke-width=".5"/><path d="M16.3 10v50" stroke="#fff" stroke-width=".5" opacity=".6"/><path d="M15 9.2l12.7 4.7" stroke="#fff" stroke-width=".9" opacity=".85"/></svg>',
   pics: '<svg class="ico" viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="1" fill="#e9f4ff" stroke="#3a6ea5"/><path d="M3 12l3.5-4 2.5 3 2-2 2.5 3z" fill="#2fa84f"/><circle cx="11" cy="5.5" r="1.4" fill="#ffc83d"/></svg>',
+  tocut: '<svg class="ico" viewBox="0 0 16 16"><path d="M1.5 2.5h7l2 2v10h-9z" fill="#fff" stroke="#8a96a6"/><path d="M1.5 8.5h3.6" stroke="#c03030" stroke-width="1" stroke-dasharray="1.3 0.9"/><path d="M5 6.6L12.2 10.6" stroke="#6b7480" stroke-width="1.3" stroke-linecap="round"/><path d="M5 10.4L12.2 6.4" stroke="#9aa3ad" stroke-width="1.3" stroke-linecap="round"/><circle cx="9.2" cy="8.5" r=".7" fill="#333"/><circle cx="13.6" cy="5.6" r="1.5" fill="none" stroke="#c03030" stroke-width="1.2"/><circle cx="13.6" cy="11.4" r="1.5" fill="none" stroke="#c03030" stroke-width="1.2"/></svg>',
   cut: '<svg class="ico" viewBox="0 0 16 16"><circle cx="4" cy="12" r="2.3" fill="none" stroke="#c03030" stroke-width="1.4"/><circle cx="12" cy="12" r="2.3" fill="none" stroke="#c03030" stroke-width="1.4"/><path d="M5.5 10.5L12 2M10.5 10.5L4 2" stroke="#555" stroke-width="1.3"/></svg>',
   warn: '<svg class="ico" viewBox="0 0 16 16"><path d="M8 1.5l7 12.5H1z" fill="#ffd34d" stroke="#b58500"/><path d="M8 6v4" stroke="#333" stroke-width="1.6"/><circle cx="8" cy="12" r=".9" fill="#333"/></svg>',
   inbox: '<svg class="ico" viewBox="0 0 16 16"><path d="M1.5 9l2-6h9l2 6v4.5h-13z" fill="#dfeefe" stroke="#3a6ea5"/><path d="M1.5 9h4l1 2h3l1-2h4" fill="none" stroke="#3a6ea5"/></svg>',
@@ -177,10 +178,9 @@ function cmd(label, onclick, opts = {}) {
 function renderCmdbar() {
   const bar = $('#cmdbar'); bar.innerHTML = '';
   const ed = S.view === 'editor';
-  const targets = () => ed ? [S.rel] : [...S.sel];
   bar.append(
     cmd('File', null, { menu: () => [
-      { label: 'Show in Finder', do: () => api.post('open', { what: 'finder', rel: S.rel || [...S.sel][0] }) , disabled: !S.rel && !S.sel.size },
+      { label: 'Show in Finder', do: () => api.post('open', { what: 'finder', rel: S.rel || batchCtx().rels[0] }) , disabled: !S.rel && !batchCtx().rels.length },
       { label: 'Open scans folder', do: () => api.post('open', { what: 'finder' }) },
       { label: 'Next source to cut', do: () => nextToCut(), kbd: '⌘J', note: 'Opens the oldest source with no cut yet; again for the one after. The sidebar’s To cut lists them all.' },
       { label: 'Import folders…', do: importFoldersDialog, note: 'Folders the studio watches while it is open, like Eagle’s Auto-Import: new images come into the library.' },
@@ -190,7 +190,7 @@ function renderCmdbar() {
     ] }),
     cmd('Detect', null, { title: 'Find the sheets with an engine', menu: () => [
       ...S.engines.map(e => ({ label: e.name + (e.available ? '' : ' (not installed)'), check: S.engine === e.id, disabled: !e.available,
-        do: () => { S.engine = e.id; renderSide(); if (ed) detect(); else if (S.sel.size) batch(false); } })),
+        do: () => { S.engine = e.id; renderSide(); if (ed) detect(); else if (batchCtx().rels.length) batch(false); else status(`${e.name} chosen: select sources to detect`); } })),
       // le azioni proprie del motore scelto (SAM 3: cosa cercare, lo strumento clic); gli altri motori le hanno nel pannello
       ...(S.engine === 'sam3' && S.engines.find(e => e.id === 'sam3')?.available ? ['-',
         { label: `Look for: “${samParams().prompt}”…`, do: samPromptDialog },
@@ -223,14 +223,14 @@ function renderCmdbar() {
       { label: 'Dust and scratch removal', disabled: true, note: 'Not available: the LiDE 400 has no infrared channel, so dust cannot be told apart from ink. Software removal paints invented pixels over every speck.' },
     ] }),
     cmd('Text', null, { title: 'Read the writing on sheets and cuts (OCR)', menu: () => {
-      const sel = ed ? selSheets() : [], cuts = !ed ? [...S.sel].filter(r => r.startsWith('cut/')) : [];
+      const sel = ed ? selSheets() : [], picked = ed ? [] : batchCtx().rels, docs = picked.filter(r => !r.startsWith('cut/')), cuts = picked.filter(r => r.startsWith('cut/'));
       return [
         { label: 'Show text pane', kbd: 'T', check: !!S.textPane, disabled: !ed, do: () => toggleTextPane() },
         { label: 'Text side by side with the scan', check: !!S.textView, disabled: !ed, do: () => toggleTextView(), note: 'Each text where it is on the page, in its selection’s colour. Zoom and scroll move both.' },
         '-',
         { label: `Read text of the selected sheet${sel.length > 1 ? 's' : ''} (${sel.length})`, disabled: !ed || !sel.length, do: () => ocrSheets(sel), note: 'Apple Vision, on this Mac. The text appears under the sheet, editable, and goes into its cut and follows every correction.' },
         { label: `Read text of all sheets (${ed ? S.st?.sheets.length || 0 : 0})`, disabled: !ed || !S.st?.sheets.length, do: () => ocrSheets(S.st.sheets) },
-        { label: ed ? 'Read the whole scan' : `Read the whole document${S.sel.size > 1 ? 's' : ''} (${S.sel.size})`, disabled: ed ? false : !S.sel.size, do: () => ed ? readWholeScan() : readDocs([...S.sel]), note: 'Every word on the page, shown in a reader. Sources are never changed.' },
+        { label: ed ? 'Read the whole scan' : `Read the whole document${docs.length > 1 ? 's' : ''} (${docs.length})`, disabled: ed ? false : !docs.length, do: () => ed ? readWholeScan() : readDocs(docs), note: 'Every word on the page, shown in a reader. Sources are never changed.' },
         { label: `Read into the cut files (${cuts.length})`, disabled: ed || !cuts.length, do: () => readDocs(cuts, true), note: 'Also writes the text into each file’s description (XMP, IPTC, EXIF).' },
         '-',
         { label: 'Read text of the selection…', disabled: !batchCtx().rels.length && !(S.view === 'library' && LIB.mode === 'cutouts' && (LIB.cuts || []).length), do: () => S.view === 'library' && LIB.mode === 'cutouts' ? libReadCuts() : readFromCtx(batchCtx()), note: 'Choose the reader for this job, and whether to read only what has no text yet.' },
@@ -248,7 +248,7 @@ function renderCmdbar() {
       { label: 'Searchable PDF', disabled: true, note: 'Coming: the cut with its text laid over it, selectable.' },
       { label: 'Archive site (Directus)…', do: archiveDialog, note: 'Connect your archive with a read-only token: Scan Studio sees what is already there, never writes.' },
     ] }),
-    cmd('Cut', () => ed ? doExport() : exportMany(targets()), { disabled: ed ? !S.st?.sheets.length : !S.sel.size, title: 'Cut: save the cuts of the parts (⌘S). After that they follow every change of their part.' }),
+    cmd('Cut', () => ed ? doExport() : (c => c.edited.length ? exportMany(c.edited) : status(c.rels.length ? 'These sources have no parts yet: Detect first (or Batch › Detect + cut)' : 'Select sources first'))(batchCtx()), { disabled: ed && !S.st?.sheets.length, title: 'Cut: save the cuts of the parts (⌘S). After that they follow every change of their part.' }),
     cmd('Batch', null, { menu: () => { if (S.view === 'library' && LIB.mode === 'cutouts') { const cs = libPickedCuts(false); return [
       { label: cs.length ? `${cs.length} cut${cs.length > 1 ? 's' : ''} selected` : 'Select cuts (⌘-click, ⇧-click, ⌘A)', disabled: true }, ...cutBatchActions(cs), '-', { label: 'Jobs…', do: () => go('jobs') }]; }
       const c = batchCtx(), n = c.rels.length; return [
@@ -362,8 +362,8 @@ async function libLoadNow() {
   g.innerHTML = '';
   if (!LIB.items.length) g.append(h('div', { class: 'empty' }, LIB.q ? 'Nothing matches.' : LIB.uncut ? 'Nothing left to cut.' : 'Empty.'));
   LIB.picks = new Set([...LIB.picks].filter(u => LIB.items.some(x => x.uuid === u)));
-  const busy = busyRels();
-  for (const [i, it] of LIB.items.entries()) g.append(h('div', { class: 'thumb' + (LIB.picks.has(it.uuid) || LIB.sel === it.uuid ? ' sel' : '') + (LIB.reveal === it.uuid ? ' reveal' : '') + (it.thumb && busy.has(it.thumb) ? ' working' : ''), 'data-rel': it.thumb || '', 'data-uuid': it.uuid, title: it.title,
+  const busy = busyRels(), waits = busyRels(true);
+  for (const [i, it] of LIB.items.entries()) g.append(h('div', { class: 'thumb' + (LIB.picks.has(it.uuid) || LIB.sel === it.uuid ? ' sel' : '') + (LIB.reveal === it.uuid ? ' reveal' : '') + (it.thumb && busy.has(it.thumb) ? ' working' : it.thumb && waits.has(it.thumb) ? ' queued' : ''), 'data-rel': it.thumb || '', 'data-uuid': it.uuid, title: it.title,
       onclick: e => libPickItem(e, it, i), ondblclick: e => libOpen(it.uuid, e),
       oncontextmenu: e => { e.preventDefault(); const el = e.currentTarget; menu(el, [{ label: 'Open', do: () => { libSelect(it.uuid).then(() => libOpen(it.uuid)); } }, refreshItem(el)]); } },
     h('div', { class: 'badges' }, it.texts ? h('span', { class: 'badge studio', title: 'Has text' }, 'T') : null,
@@ -1085,7 +1085,7 @@ function renderNavTree() {
       node('Sources', I.pics, 'v:library', { sel: S.view === 'library' && LIB.mode === 'objects', onclick: () => libMode('objects') }),
       node('Cuts', I.cut, 'v:library-cutouts', { sel: S.view === 'library' && LIB.mode === 'cutouts', onclick: () => libMode('cutouts') }),
       node('Texts', I.text, 'v:library-texts', { sel: S.view === 'library' && LIB.mode === 'texts', onclick: () => libMode('texts') }),
-      node('To cut', I.cut, 'v:library-tocut', { count: LIB.toCutN || null, sel: S.view === 'library' && LIB.mode === 'objects' && !!LIB.uncut, onclick: libToCut,
+      node('To cut', I.tocut, 'v:library-tocut', { count: LIB.toCutN || null, sel: S.view === 'library' && LIB.mode === 'objects' && !!LIB.uncut, onclick: libToCut,
         title: 'Sources with no cut yet, your work queue. ⌘J opens the next one' }),
       ...folderNode('failed', 'To check', true), ...folderNode('inbox', 'Inbox'),
       node('Trash', I.trash, 'v:library-trash', { count: LIB.trashN || null, sel: S.view === 'library' && LIB.mode === 'trash', onclick: () => libMode('trash') })),
@@ -2086,24 +2086,39 @@ async function cutoutAction(action, items, deg) {
   } catch (e) { alertDialog('Cuts', e.message); }
   S.sel.clear(); await refreshItems(); renderSide();
 }
-// giri veloci: si sommano e partono uno dopo l'altro (mai due insieme sullo stesso file); alla fine si riapre una volta
-const rotQ = { rel: null, deg: 0, busy: false };
+// girare un taglio aperto: un lavoro dietro le quinte (un JPEG XL grande ci mette minuti). La miniatura e la scheda
+// girano, si puo' andare altrove; i giri dati intanto si sommano e partono dopo (mai due insieme sullo stesso file);
+// alla fine, se lo si guarda, si riapre girato
+const ROT = {};                                    // rel -> { deg: giri in attesa }
+async function waitJob(id) {
+  for (;;) {
+    await new Promise(r => setTimeout(r, 700));
+    const j = (await api.get('jobs').catch(() => [])).find(x => x.id === id);
+    if (!j || !['running', 'queued'].includes(j.status)) return j;
+  }
+}
 async function rotateOpenFile(deg) {
-  if (rotQ.busy && rotQ.rel === S.rel) { rotQ.deg += deg; status(`Rotating… (${((rotQ.deg % 360) + 360) % 360}° more)`, true); return; }
-  rotQ.rel = S.rel; rotQ.deg = deg; rotQ.busy = true;
+  const rel0 = S.rel;
+  if (ROT[rel0]) { ROT[rel0].deg += deg; return status(`Rotating in the background · then ${((ROT[rel0].deg % 360) + 360) % 360}° more`); }
+  ROT[rel0] = { deg };
   await flushSave();
-  let rel = S.rel;
+  let rel = rel0, err = null;
+  busy(true, 'Rotating… (you can go on with other things)', rel0);
   try {
-    while (rotQ.deg % 360) {
-      const d = ((rotQ.deg % 360) + 360) % 360; rotQ.deg = 0;
-      status('Rotating…', true);
-      const r = await api.post('cutouts', { action: 'rotate', rels: [rel], deg: d === 270 ? -90 : d });
-      rel = r.done?.[0] || rel;                   // un JPEG girato diventa PNG: il file nuovo
+    while (ROT[rel0].deg % 360) {
+      const d = ((ROT[rel0].deg % 360) + 360) % 360; ROT[rel0].deg = 0;
+      status('Rotating in the background (Jobs)…');
+      const j = await api.post('jobs', { kind: 'rotate', rels: [rel], deg: d === 270 ? -90 : d });
+      pollJobs();
+      const r = await waitJob(j.id);
+      if (r?.status === 'failed' || r?.status === 'error') { err = (r.log || []).slice(-1)[0] || 'rotation failed'; break; }
+      rel = r?.result?.[0]?.to || rel;            // un JPEG girato diventa PNG: il file nuovo
     }
-    status('Rotated');
-  } catch (e) { alertDialog('Rotate', e.message); }
-  const was = rotQ.rel; rotQ.busy = false; rotQ.deg = 0;
-  if (S.rel === was) openScan(rel);
+  } catch (e) { err = e.message; }
+  delete ROT[rel0]; busy(false, null, rel0);
+  if (err) alertDialog('Rotate', err); else status(`Rotated: ${rel.split('/').pop()}`);
+  if (S.view === 'editor' && S.rel === rel0) openScan(rel);
+  else if (S.view === 'library') libLoad(); else if (S.view === 'gallery') refreshItems();
 }
 async function markChecked(rels) {
   const r = await api.post('checked', { rels });
@@ -3323,7 +3338,8 @@ function readFromCtx(ctx) {
 // le azioni sui tagli scelti nella vista Cuts (menu Batch e pannello): cuts = [{uuid, rel, name, title, item, region, object}]
 function cutBatchActions(cuts) {
   const n = cuts.length, rels = cuts.map(c => c.rel).filter(Boolean);
-  const rot = deg => async () => { const r = await api.post('cutouts', { action: 'rotate', rels, deg }).catch(e => ({ error: e.message })); status(r.error || `Turned ${rels.length} cut(s) ${deg > 0 ? 'right' : 'left'}, losslessly`); libLoad(); };
+  // dietro le quinte, come dall'editor: le miniature girano, la vista si rifa' alla fine
+  const rot = deg => async () => { const r = await api.post('jobs', { kind: 'rotate', rels, deg }).catch(e => ({ error: e.message })); status(r.error || `Turning ${rels.length} cut(s) ${deg > 0 ? 'right' : 'left'}, losslessly, in the background (Jobs)`); pollJobs(); };
   return [
     { label: 'Read text…', title: 'With the reader you choose for this job; only those not read yet, or again', disabled: !n, default: true,
       do: () => textDialog({ cuts: cuts.map(c => c.uuid), label: `${n} cut(s)` }) },
@@ -3343,7 +3359,8 @@ function cutBatchActions(cuts) {
 }
 // i bottoni di quelle azioni (per i pannelli); le voci di menu sono le stesse cose
 const batchButtons = ctx => h('div', { class: 'btns' }, batchActions(ctx).filter(a => a !== '-').map(a => h('button', { class: 'btn small' + (a.default ? ' default' : ''), title: a.title, disabled: a.disabled, onclick: a.do }, a.label)));
-const batchCtx = () => S.view === 'gallery' ? (sel => ({ rels: sel.map(i => i.rel), edited: sel.filter(i => i.sheets).map(i => i.rel) }))(S.items.filter(i => S.sel.has(i.rel)))
+const batchCtx = () => S.view === 'editor' && S.rel ? { rels: [S.rel], edited: S.st?.sheets.length ? [S.rel] : [], items: [] }
+  : S.view === 'gallery' ? (sel => ({ rels: sel.map(i => i.rel), edited: sel.filter(i => i.sheets).map(i => i.rel) }))(S.items.filter(i => S.sel.has(i.rel)))
   : S.view === 'library' && LIB.mode === 'objects' ? (items => ({ rels: items.map(x => x.thumb).filter(Boolean), edited: items.filter(x => x.regions && x.thumb).map(x => x.thumb), items }))(libPickedItems())
   : { rels: [], edited: [], items: [] };
 // le voci della libreria di queste scansioni (per i lavori che vogliono la libreria, da una galleria)
@@ -3358,8 +3375,9 @@ async function libItemsFor(rels) {
   return out;
 }
 async function exportMany(rels) { if (!rels.length) return; await api.post('jobs', { kind: 'export', rels }); status(`Cutting ${rels.length} scan(s)… (see Jobs)`); pollJobs(); }
+// il lavoro sulle fonti scelte dove si e' (la libreria, una galleria, la scansione aperta), mai una scelta di prima
 async function batch(exp) {
-  const rels = [...S.sel]; if (!rels.length) return;
+  const rels = batchCtx().rels; if (!rels.length) return status('Select sources first');
   await api.post('jobs', { kind: 'batch', rels, engine: S.engine, params: engParams(), export: exp });
   status(`${rels.length} scan(s) queued with ${engName(S.engine)}`); pollJobs();
 }
@@ -3462,20 +3480,26 @@ async function settingsDialog() {
 // ------------------------------------------------------------ lavori
 let jobTimer = null;
 // le scansioni (rel) su cui un lavoro sta lavorando o aspetta
-function busyRels() {
-  const out = new Set();
+// le scansioni in lavorazione adesso (girano) e quelle che aspettano il loro turno (in coda): un lavoro che va una
+// scansione alla volta dice quale (now); quelle prima sono fatte, quelle dopo aspettano
+function busyRels(waiting) {
+  const out = new Set(), wait = new Set();
   for (const j of S.jobs || []) {
     if (j.status !== 'running' && j.status !== 'queued') continue;
-    const a = j.args || {};
-    for (const r of Array.isArray(a.rels) ? a.rels : []) if (typeof r === 'string') out.add(r);
+    const a = j.args || {}, rels = (Array.isArray(a.rels) ? a.rels : []).filter(r => typeof r === 'string');
+    const k = j.status === 'running' && j.now ? rels.indexOf(j.now) : -1;
+    if (k >= 0) { out.add(j.now); rels.slice(k + 1).forEach(r => wait.add(r)); }
+    else if (j.status === 'queued' && rels.length > 1) rels.forEach(r => wait.add(r));
+    else rels.forEach(r => out.add(r));
     if (typeof a.rel === 'string') out.add(a.rel);
   }
-  return out;
+  out.forEach(r => wait.delete(r));
+  return waiting ? wait : out;
 }
 // le miniature delle scansioni in lavorazione girano; finito un lavoro, la vista si rifa' (niente stato vecchio)
 function markWorking() {
-  const b = busyRels();
-  $$('.thumb[data-rel]').forEach(el => el.classList.toggle('working', b.has(el.dataset.rel)));
+  const b = busyRels(), w = busyRels(true);
+  $$('.thumb[data-rel]').forEach(el => { el.classList.toggle('working', b.has(el.dataset.rel)); el.classList.toggle('queued', w.has(el.dataset.rel)); });
 }
 async function pollJobs() {
   clearTimeout(jobTimer);
@@ -3492,7 +3516,7 @@ async function pollJobs() {
   S._wasActive = active;
 }
 // avanzamento vero di un lavoro: passi fatti / passi totali, e il tempo che resta dal ritmo misurato
-const JOB_NAMES = { recut: 'Re-cut', readcuts: 'Read text of cuts', libimport: 'Library import', edit_in: 'Edit in', read: 'Read text', batch: 'Batch', export: 'Cut', ocr: 'Text of cuts', ocr_sheets: 'Text of sheets', ocr_box: 'Read text (box)', detect: 'Detect', sam: 'SAM 3',
+const JOB_NAMES = { rotate: 'Rotate', recut: 'Re-cut', readcuts: 'Read text of cuts', libimport: 'Library import', edit_in: 'Edit in', read: 'Read text', batch: 'Batch', export: 'Cut', ocr: 'Text of cuts', ocr_sheets: 'Text of sheets', ocr_box: 'Read text (box)', detect: 'Detect', sam: 'SAM 3',
   compare: 'Compare', help: 'Ask (local)', claude: 'Ask Claude', scan: 'Scan', preview: 'Preview', install: 'Install', file: 'File scans', multipage: 'Multipage file' };
 // lavori senza avanzamento misurabile (un Detect, una domanda): la barra scorre, si vede il tempo
 const jobVague = j => j.status === 'running' && j.total === 1 && j.pct == null;
