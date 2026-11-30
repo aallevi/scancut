@@ -11,6 +11,8 @@ The library holds everything about sources, parts, cuts and texts. Its views are
   the whole library again, as does the × on the yellow chip. Right-click a series for **Rename…** (only the
   name changes: the files stay as they are, and new scans with the old name still come into it) and
   **Move to Trash…** (all its sources, with their cuts and texts, go to the Trash).
+- **To cut**: your work queue, every source with no cut yet (the count beside it). **⌘J** (File › Next source to
+  cut) opens the oldest one in the editor; after cutting it, ⌘J again opens the next.
 - **To check** and **Inbox**: the two real folders left. To check lists scans that need a look; Inbox shows
   scans that have arrived and not yet been filed.
 

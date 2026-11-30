@@ -880,6 +880,23 @@ class BridgeTest(unittest.TestCase):
         self.assertEqual(it[0], 'session')
         self.assertEqual(bridge.register_new(lib), [])                  # di nuovo: niente doppioni
 
+    def test_sources_to_cut_are_a_queue(self):
+        # "To cut" e ⌘J: le fonti senza tagli, dalla prima arrivata; tagliata una, esce dalla coda
+        from studio import core
+        from studio.library import bridge
+        lib = bridge.library()
+        bridge.cut(self.rel, log=lambda m: None)
+        fake_scan(os.path.join(self.root, 'inbox', 'later 1.tif'), seed=5)
+        core.file_inbox(); bridge.register_new(lib)
+        q = bridge.to_cut(lib)
+        self.assertEqual([x['rel'] for x in q], ['originals/later/later 1.tif'])
+        self.assertEqual([x['uuid'] for x in bridge.item_list(lib, uncut=True)], [q[0]['uuid']])
+        self.assertTrue(any(x['cuts'] for x in bridge.item_list(lib)))
+        st, _ = core.detect(q[0]['rel'], 'auto'); core.save_state(st)
+        bridge.cut(q[0]['rel'], log=lambda m: None)
+        self.assertEqual(bridge.to_cut(lib), [])
+        self.assertEqual(bridge.item_list(lib, uncut=True), [])
+
     def test_agent_is_only_this_roots(self):
         # l'agente di un'altra cartella di scansioni non e' il nostro (l'anteprima non deve muovere le vere)
         from studio import core

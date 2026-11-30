@@ -844,7 +844,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.send({'places': bridge.places(lib), 'categories': bridge.categories(lib)} if lib else {'places': [], 'categories': []})
         if path == 'library/items':
             lib = bridge.library(create=False)
-            return self.send(bridge.item_list(lib, q.get('q') or None, series=q.get('series') or None, place=q.get('place') or None) if lib else [])
+            return self.send(bridge.item_list(lib, q.get('q') or None, series=q.get('series') or None, place=q.get('place') or None, uncut=q.get('uncut') == '1') if lib else [])
+        if path == 'library/to_cut':
+            lib = bridge.library(create=False)
+            return self.send(bridge.to_cut(lib) if lib else [])
         if path == 'library/readings':
             lib = bridge.library(create=False)
             return self.send(bridge.readings(lib, q.get('rel'), q.get('id')) if lib else [])

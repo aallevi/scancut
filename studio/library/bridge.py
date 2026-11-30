@@ -1053,7 +1053,24 @@ def _in_place_sql(lib, ids, item_col='i.id'):
             f"OR {item_col} IN (SELECT id FROM item WHERE place_id IN ({s})))")
 
 
-def item_list(lib, q=None, limit=500, offset=0, series=None, place=None):
+# una fonte ancora da tagliare: nessun taglio al suo posto (quelli nel cestino o nella storia non contano)
+_UNCUT = f"NOT EXISTS (SELECT 1 FROM item_asset ia JOIN asset a ON a.id = ia.asset_id WHERE ia.item_id = i.id AND ia.role = 'cutout' AND {LIVE})"
+
+
+def to_cut(lib):
+    # la coda di lavoro: le fonti senza tagli, dalla prima arrivata, con il file da aprire nell'editor
+    out = []
+    for it in lib.db.execute("SELECT i.id, i.uuid, i.title FROM item i WHERE trashed_at IS NULL AND parent_id IS NULL AND kind NOT IN ('cut', 'object', 'part') AND "
+                             + _UNCUT + " ORDER BY created_at, id").fetchall():
+        a = lib.db.execute(f"SELECT a.* FROM asset a JOIN item_asset ia ON ia.asset_id = a.id WHERE ia.item_id = ? AND ia.role NOT IN ('cutout', 'edit') AND {LIVE} "
+                           "ORDER BY ia.position LIMIT 1", (it['id'],)).fetchone()
+        rel = rel_of(lib, a) if a and os.path.exists(lib.asset_path(a)) else None
+        if rel:
+            out.append({'uuid': it['uuid'], 'title': it['title'], 'rel': rel})
+    return out
+
+
+def item_list(lib, q=None, limit=500, offset=0, series=None, place=None, uncut=False):
     if q:
         uu = [r['uuid'] for r in lib.search(q, limit=limit)]
         if not uu:
@@ -1065,6 +1082,7 @@ def item_list(lib, q=None, limit=500, offset=0, series=None, place=None):
         rows = lib.db.execute("SELECT * FROM item i WHERE trashed_at IS NULL AND parent_id IS NULL AND kind NOT IN ('cut', 'object')"
                               + (' AND series_id IS NULL' if series == 'none' else ' AND series_id = (SELECT id FROM series WHERE uuid = ?)' if series else '')
                               + (_in_place_sql(lib, place_subtree(lib, place)) if place else '')
+                              + (f' AND {_UNCUT}' if uncut else '')
                               + ' ORDER BY date DESC, id DESC LIMIT ? OFFSET ?',
                               ((series,) if series and series != 'none' else ()) + (limit, offset)).fetchall()
     if not rows:
@@ -1097,7 +1115,7 @@ def item_list(lib, q=None, limit=500, offset=0, series=None, place=None):
                     'cut_thumbs_v': [x['sha256'][:12] for x in cut_thumbs.get(it['id'], []) if rel_of(lib, x)],
                     'cuts': f['cuts'], 'dpi': a['dpi'] if a else None, 'width': a['width'] if a else None, 'height': a['height'] if a else None,
                     'added': it['created_at'], 'category': it['category']})
-    return out
+    return [x for x in out if not x['cuts']] if uncut else out
 
 
 def item_detail(lib, uuid):

@@ -37,4 +37,5 @@
 | ⌘T / ⌘W | New tab / close tab |
 | ⌃Tab / ⌃⇧Tab | Next / previous tab |
 | ⌘[ ⌘] | Back / forward |
+| ⌘J | Next source to cut (the oldest with no cut yet) |
 | ⌘, | Settings |

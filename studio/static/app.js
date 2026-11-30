@@ -182,6 +182,7 @@ function renderCmdbar() {
     cmd('File', null, { menu: () => [
       { label: 'Show in Finder', do: () => api.post('open', { what: 'finder', rel: S.rel || [...S.sel][0] }) , disabled: !S.rel && !S.sel.size },
       { label: 'Open scans folder', do: () => api.post('open', { what: 'finder' }) },
+      { label: 'Next source to cut', do: () => nextToCut(), kbd: '⌘J', note: 'Opens the oldest source with no cut yet; again for the one after. The sidebar’s To cut lists them all.' },
       { label: 'Import folders…', do: importFoldersDialog, note: 'Folders the studio watches while it is open, like Eagle’s Auto-Import: new images come into the library.' },
       '-',
       { label: 'Settings…', do: settingsDialog, kbd: '⌘,' },
@@ -305,7 +306,7 @@ async function openLib(kind, uuid) {
 // la stessa vista, senza perdere la serie o il posto aperto (il selettore nella barra della libreria)
 function libSwitchMode(m) { if (m === LIB.mode) return; LIB.mode = m; store('libmode', m); LIB.cut = null; LIB.picks = new Set(); LIB.anchor = null; LIB.sel = null; LIB.detail = null; renderLibrary(); renderNav(); renderSide(); }
 const LIB_MODE_NAMES = { objects: 'Sources', cutouts: 'Cuts', texts: 'Texts', trash: 'Trash' };
-function libMode(m) { LIB.mode = m; store('libmode', m); LIB.cut = null; LIB.picks = new Set(); LIB.anchor = null; LIB.series = null; LIB.place = null; if (S.view === 'library') renderLibrary(); else go('library'); renderNav(); }
+function libMode(m) { LIB.mode = m; store('libmode', m); LIB.cut = null; LIB.uncut = false; LIB.picks = new Set(); LIB.anchor = null; LIB.series = null; LIB.place = null; if (S.view === 'library') renderLibrary(); else go('library'); renderNav(); }
 async function renderLibrary() {
   const main = $('#main'); main.innerHTML = '';
   main.append(h('div', { class: 'muted', style: { padding: '24px' } }, 'Loading the library…'));   // mai una pagina vuota
@@ -328,11 +329,12 @@ async function renderLibrary() {
   const search = h('input', { class: 'search', placeholder: LIB.mode === 'texts' ? 'Search the texts…' : 'Search the library (text, titles, labels)…', value: LIB.q,
     oninput: e => { LIB.q = e.target.value; clearTimeout(LIB.t); LIB.t = setTimeout(libLoad, 200); } });
   // il filtro in vigore (una serie, un posto) si vede qui, con la via per toglierlo
-  const flt = LIB.place ? ['place', (LIB.places || []).find(p => p.uuid === LIB.place)?.name] : LIB.series ? ['series', (LIB.seriesList || []).find(x => (x.uuid || 'none') === LIB.series)?.name || 'No series'] : null;
+  const flt = LIB.uncut && LIB.mode === 'objects' ? null : LIB.place ? ['place', (LIB.places || []).find(p => p.uuid === LIB.place)?.name] : LIB.series ? ['series', (LIB.seriesList || []).find(x => (x.uuid || 'none') === LIB.series)?.name || 'No series'] : null;
   head.append(h('div', { class: 'libbar' }, h('b', {}, LIB.info.name),
     h('span', { class: 'muted' }, ` · ${LIB.info.items} sources · ${LIB.info.cutouts} cuts · ${LIB.info.texts} texts · ${LIB.info.edits} edited copies`),
     h('div', { class: 'segs libsegs', title: 'What this view shows; a series or a place stays open' }, [['objects', 'Sources'], ['cutouts', 'Cuts'], ['texts', 'Texts']].map(([m, l]) =>
       h('div', { class: 'seg' + (LIB.mode === m ? ' on' : ''), onclick: () => libSwitchMode(m) }, l))),
+    LIB.uncut && LIB.mode === 'objects' ? h('span', { class: 'libflt', title: 'Only sources with no cut yet. Click to show all sources', onclick: () => { LIB.uncut = false; renderLibrary(); renderNav(); } }, 'not cut yet ×') : null,
     flt ? h('span', { class: 'libflt', title: 'Only this ' + flt[0] + ' is shown. Click to show the whole library' , onclick: () => { LIB.series = null; LIB.place = null; renderLibrary(); } }, `${flt[0]}: ${flt[1]} ×`) : null,
     h('div', { class: 'grow' }), LIB.mode !== 'texts' ? zoomBtns() : null, LIB.mode !== 'texts' ? libSortBar() : null, search,
     LIB.mode === 'cutouts' ? h('button', { class: 'btn small default', id: 'libread', title: 'Read the text of the selected cuts (or all shown), one job', onclick: libReadCuts }, 'Read text') : null,
@@ -354,10 +356,11 @@ async function libLoadNow() {
   if (LIB.mode === 'trash') return libLoadTrash();
   if (LIB.mode === 'cutouts') return libLoadCutouts();
   if (LIB.mode === 'texts') return libLoadTexts();
-  LIB.items = libArrange(await api.get('library/items', Object.assign(LIB.q ? { q: LIB.q } : {}, LIB.series ? { series: LIB.series } : {}, LIB.place ? { place: LIB.place } : {})).catch(() => []));
+  LIB.items = libArrange(await api.get('library/items', Object.assign(LIB.q ? { q: LIB.q } : {}, LIB.series ? { series: LIB.series } : {}, LIB.place ? { place: LIB.place } : {}, LIB.uncut ? { uncut: 1 } : {})).catch(() => []));
+  if (LIB.uncut && !LIB.q && !LIB.series && !LIB.place) { LIB.toCutN = LIB.items.length; renderNavTree(); }
   const g = $('#libgrid'); if (!g) return;
   g.innerHTML = '';
-  if (!LIB.items.length) g.append(h('div', { class: 'empty' }, LIB.q ? 'Nothing matches.' : 'Empty.'));
+  if (!LIB.items.length) g.append(h('div', { class: 'empty' }, LIB.q ? 'Nothing matches.' : LIB.uncut ? 'Nothing left to cut.' : 'Empty.'));
   LIB.picks = new Set([...LIB.picks].filter(u => LIB.items.some(x => x.uuid === u)));
   const busy = busyRels();
   for (const [i, it] of LIB.items.entries()) g.append(h('div', { class: 'thumb' + (LIB.picks.has(it.uuid) || LIB.sel === it.uuid ? ' sel' : '') + (LIB.reveal === it.uuid ? ' reveal' : '') + (it.thumb && busy.has(it.thumb) ? ' working' : ''), 'data-rel': it.thumb || '', 'data-uuid': it.uuid, title: it.title,
@@ -1082,6 +1085,8 @@ function renderNavTree() {
       node('Sources', I.pics, 'v:library', { sel: S.view === 'library' && LIB.mode === 'objects', onclick: () => libMode('objects') }),
       node('Cuts', I.cut, 'v:library-cutouts', { sel: S.view === 'library' && LIB.mode === 'cutouts', onclick: () => libMode('cutouts') }),
       node('Texts', I.text, 'v:library-texts', { sel: S.view === 'library' && LIB.mode === 'texts', onclick: () => libMode('texts') }),
+      node('To cut', I.cut, 'v:library-tocut', { count: LIB.toCutN || null, sel: S.view === 'library' && LIB.mode === 'objects' && !!LIB.uncut, onclick: libToCut,
+        title: 'Sources with no cut yet, your work queue. ⌘J opens the next one' }),
       ...folderNode('failed', 'To check', true), ...folderNode('inbox', 'Inbox'),
       node('Trash', I.trash, 'v:library-trash', { count: LIB.trashN || null, sel: S.view === 'library' && LIB.mode === 'trash', onclick: () => libMode('trash') })),
     // le serie vengono dal catalogo (non dalle cartelle)
@@ -1130,6 +1135,19 @@ async function useRemembered(rel) {
 }
 // una serie dal nome della sua cartella (la chiave d'arrivo: una serie rinominata la tiene)
 const seriesOfBatch = b => b && (LIB.seriesList || []).find(x => x.uuid && (x.batch || x.name || '').toLowerCase() === b.toLowerCase());
+// la coda di lavoro: le fonti senza tagli (nella libreria), e la prossima da aprire nell'editor (⌘J)
+function libToCut() {
+  LIB.mode = 'objects'; store('libmode', 'objects'); LIB.uncut = true; LIB.cut = null; LIB.series = null; LIB.place = null; LIB.q = ''; LIB.picks = new Set(); LIB.anchor = null;
+  if (S.view === 'library') renderLibrary(); else go('library'); renderNav();
+}
+async function toCutFresh() { const l = await api.get('library/to_cut').catch(() => null); if (l) LIB.toCutN = l.length; return l || []; }
+async function nextToCut(e) {
+  const l = await toCutFresh(); renderNavTree();
+  const i = l.findIndex(x => x.rel === S.rel), nx = l[i + 1] || l.find(x => x.rel !== S.rel);
+  if (!nx) return status('Nothing left to cut');
+  status(`${l.length - (i >= 0 ? 1 : 0)} source(s) to cut · ${nx.title || nx.rel.split('/').pop()}`);
+  return openLoc('scan:' + nx.rel, e);
+}
 async function seriesListFresh() { LIB.seriesList = await api.get('library/series').catch(() => LIB.seriesList || []); return LIB.seriesList; }
 // originals/<serie> e cut/<serie> (indirizzi di prima, schede salvate, dopo una scansione): la serie nella libreria
 async function openFolderAsLib(topName, batch) {
@@ -3049,6 +3067,7 @@ document.addEventListener('keydown', e => {
   if (e.target.closest?.('input, textarea, select')) return;
   const k = e.key, mod = e.metaKey || e.ctrlKey;
   if (mod && k === ',') { e.preventDefault(); return settingsDialog(); }
+  if (mod && !e.shiftKey && k.toLowerCase() === 'j') { e.preventDefault(); return nextToCut(); }
   if (mod && ['gallery', 'library'].includes(S.view) && (k === '+' || k === '=' || k === '-')) { e.preventDefault(); return thumbZoom(k === '-' ? -1 : 1); }
   if ((mod && k === '[') || (e.altKey && k === 'ArrowLeft')) { e.preventDefault(); return navBack(); }
   if ((mod && k === ']') || (e.altKey && k === 'ArrowRight')) { e.preventDefault(); return navFwd(); }
@@ -4205,7 +4224,7 @@ async function it8Reminder() {
 (async function init() {
   renderCmdbar(); renderNavbar();
   const [t, engines, settings] = await Promise.all([api.get('tree'), api.get('engines'), api.get('settings')]);
-  libPlaces().then(renderNav); seriesListFresh().then(renderNav);
+  libPlaces().then(renderNav); seriesListFresh().then(toCutFresh).then(renderNav);
   api.get('ping').then(p => { S.version = p.version; renderNav(); }).catch(() => {});
   S.root = t.root; S.tree = t.tree; S.engines = engines; S.settings = settings;
   renderNav();
@@ -4225,5 +4244,5 @@ async function it8Reminder() {
   goLoc(loc).catch(() => openDir('originals'));
   pollJobs();
   setTimeout(it8Reminder, 2500);
-  setInterval(async () => { const t = await api.get('tree').catch(() => null); if (t && JSON.stringify(t.tree) !== JSON.stringify(S.tree)) { S.tree = t.tree; await seriesListFresh(); renderNav(); if (S.view === 'gallery') refreshItems(); } }, 5000);
+  setInterval(async () => { const t = await api.get('tree').catch(() => null); if (t && JSON.stringify(t.tree) !== JSON.stringify(S.tree)) { S.tree = t.tree; await seriesListFresh(); await toCutFresh(); renderNav(); if (S.view === 'gallery') refreshItems(); } }, 5000);
 })();
