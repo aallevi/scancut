@@ -1895,11 +1895,11 @@ def embed_text(path, text):
     # nei campi descrizione che leggono tutti (XMP, IPTC, EXIF): i pixel non cambiano. Solo nei tagli: una
     # scansione (originals/, inbox/, failed/) non si tocca mai, nemmeno nei metadati (cosi' erano cambiate
     # tre fonti dal vecchio "leggi i tagli" del menu Batch, che mandava i loro percorsi)
-    if not text or not tool('exiftool'):
-        return False
     p = os.path.realpath(path)
     if any(p.startswith(os.path.realpath(abspath(d)) + os.sep) for d in ('originals', 'inbox', 'failed')):
         raise ValueError(f'not writing text into a scan: {relpath(p)}')
+    if not text or not tool('exiftool'):
+        return False
     try:
         before = file_key(relpath(p))
     except OSError:
