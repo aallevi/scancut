@@ -365,7 +365,9 @@ async function libLoadNow() {
   const busy = busyRels(), waits = busyRels(true);
   for (const [i, it] of LIB.items.entries()) g.append(h('div', { class: 'thumb' + (LIB.picks.has(it.uuid) || LIB.sel === it.uuid ? ' sel' : '') + (LIB.reveal === it.uuid ? ' reveal' : '') + (it.thumb && busy.has(it.thumb) ? ' working' : it.thumb && waits.has(it.thumb) ? ' queued' : ''), 'data-rel': it.thumb || '', 'data-uuid': it.uuid, title: it.title,
       onclick: e => libPickItem(e, it, i), ondblclick: e => libOpen(it.uuid, e),
-      oncontextmenu: e => { e.preventDefault(); const el = e.currentTarget; menu(el, [{ label: 'Open', do: () => { libSelect(it.uuid).then(() => libOpen(it.uuid)); } }, refreshItem(el)]); } },
+      oncontextmenu: e => { e.preventDefault(); const el = e.currentTarget; const us = LIB.picks.has(it.uuid) && LIB.picks.size > 1 ? [...LIB.picks] : [it.uuid];
+        menu(el, [{ label: 'Open', do: () => { libSelect(it.uuid).then(() => libOpen(it.uuid)); } }, '-',
+          ...turnItems(deg => turnSources(us, deg)).map(x => ({ ...x, label: x.label + (us.length > 1 ? ` (${us.length} sources’ cuts)` : ' (its cuts)') })), '-', refreshItem(el)]); } },
     h('div', { class: 'badges' }, it.texts ? h('span', { class: 'badge studio', title: 'Has text' }, 'T') : null,
       it.cuts ? h('span', { class: 'badge edit', title: `${it.cuts} cut(s)` }, `${it.cuts} ✂`) : h('span', { class: 'badge uncut', title: 'Not cut yet' }, 'uncut')),
     it.cut_thumbs?.length ? h('div', { class: 'pic mosaic n' + Math.min(4, it.cut_thumbs.length) }, ...it.cut_thumbs.map((r, k) => h('img', { src: `/api/thumb?${qs({ rel: r, size: thumbPx() })}&v=${PREV_V}${it.cut_thumbs_v?.[k] ? '&k=' + it.cut_thumbs_v[k] : ''}`, loading: 'lazy', draggable: 'false', style: { background: bgCss() } })))
@@ -419,13 +421,16 @@ async function libLoadCutouts() {
   const g = $('#libgrid'); if (!g) return;
   g.innerHTML = '';
   if (!list.length) g.append(h('div', { class: 'empty' }, LIB.q ? 'Nothing matches.' : 'No cuts yet: open a source, find its parts, Cut.'));
-  for (const c of list) if (c.group) g.append(h('div', { class: 'thumb' + (LIB.picks.has(c.uuid) ? ' sel' : '') + (LIB.reveal === c.uuid ? ' reveal' : ''), 'data-uuid': c.uuid, title: `${c.name}: one object, ${c.cuts.length} sides (double-click opens the first)`, onclick: e => libPickCut(e, c), ondblclick: e => c.rel && openLoc('scan:' + c.rel, e),
-      oncontextmenu: e => { e.preventDefault(); const el = e.currentTarget; menu(el, [...c.cuts.map(x => ({ label: `Open ${x.object.side || x.name}`, do: () => openLoc('scan:' + x.rel) })), refreshItem(el)]); } },
+  for (const c of list) if (c.group) g.append(h('div', { class: 'thumb' + (LIB.picks.has(c.uuid) ? ' sel' : '') + (LIB.reveal === c.uuid ? ' reveal' : ''), 'data-uuid': c.uuid, title: `${c.name}: one object, ${c.cuts.length} sides (double-click shows them all)`, onclick: e => libPickCut(e, c), ondblclick: e => openLoc('object:' + c.object.uuid, e),
+      oncontextmenu: e => { e.preventDefault(); const el = e.currentTarget; menu(el, [{ label: 'View all sides', do: () => openObject(c.object.uuid) }, { label: 'View all sides in a new tab', do: () => newTab('object:' + c.object.uuid) }, '-',
+        ...c.cuts.map(x => ({ label: `Open ${x.object.side || x.name}`, do: () => openLoc('scan:' + x.rel) })), '-', ...cutBatchActions(c.cuts).filter(a => /^Turn/.test(a.label)), refreshItem(el)]); } },
     h('div', { class: 'badges' }, h('span', { class: 'badge obj', title: 'One object: these cuts are the same piece of paper' }, `⧉ ${c.cuts.length}`), c.texts.length ? h('span', { class: 'badge studio', title: `${c.texts.length} text(s)` }, `T ${c.texts.length}`) : null),
     h('div', { class: 'pic mosaic n' + Math.min(4, c.cuts.length) }, ...c.cuts.slice(0, 4).map(x => h('img', { src: `/api/thumb?${qs({ rel: x.rel, size: thumbPx() })}&v=${PREV_V}&s=${x.sha256.slice(0, 8)}`, loading: 'lazy', draggable: 'false', title: x.object.side || x.name, style: { background: bgCss() } }))),
     h('div', { class: 'cap' }, c.name, h('small', {}, c.cuts.map(x => x.object.side || x.name).join(' · ')), c.kept?.address ? h('small', { class: 'addr', title: c.kept.path }, c.kept.address) : null)));
   else g.append(h('div', { class: 'thumb' + (LIB.picks.has(c.uuid) ? ' sel' : '') + (LIB.reveal === c.uuid ? ' reveal' : ''), 'data-uuid': c.uuid, 'data-rel': c.rel || '', title: c.name + ' (double-click opens this cut)', onclick: e => libPickCut(e, c), ondblclick: e => c.rel && openLoc('scan:' + c.rel, e),
-      oncontextmenu: e => { e.preventDefault(); const el = e.currentTarget; menu(el, [...(c.rel ? [{ label: 'Open', do: () => openLoc('scan:' + c.rel) }, { label: 'Open in new tab', do: () => newTab('scan:' + c.rel) }] : []), refreshItem(el)]); } },
+      oncontextmenu: e => { e.preventDefault(); const el = e.currentTarget; const cs = LIB.picks.has(c.uuid) && LIB.picks.size > 1 ? libPickedCuts(false) : [c];
+        menu(el, [...(c.rel ? [{ label: 'Open', do: () => openLoc('scan:' + c.rel) }, { label: 'Open in new tab', do: () => newTab('scan:' + c.rel) }] : []), '-',
+          ...turnItems(deg => turnRels(cs.map(x => x.rel), deg)).map(x => ({ ...x, label: x.label + (cs.length > 1 ? ` (${cs.length} cuts)` : '') })), '-', refreshItem(el)]); } },
     h('div', { class: 'badges' }, c.texts.length ? h('span', { class: 'badge studio', title: `${c.texts.length} text(s)` }, `T ${c.texts.length}`) : null),
     h('div', { class: 'pic' }, c.rel ? h('img', { src: `/api/thumb?${qs({ rel: c.rel, size: thumbPx() })}&v=${PREV_V}&s=${c.sha256.slice(0, 8)}`, loading: 'lazy', draggable: 'false', style: { background: bgCss() } }) : null),
     h('div', { class: 'cap' }, c.name, h('small', {}, [c.title, c.region?.label].filter(Boolean).join(' › ')), c.kept?.address ? h('small', { class: 'addr', title: c.kept.path }, c.kept.address) : null)));
@@ -837,7 +842,7 @@ function objectLine(o, selfRef) {
   return h('div', { class: 'small objline', title: 'This part is one side of an object: the same piece of paper as the others' },
     '⧉ ', h('b', {}, o.side || 'side'), ` of “${o.title}”`, others.length ? [' · with '] : null,
     ...others.flatMap((p, i) => [i ? ', ' : null, h('a', { href: '#', title: `Open ${p.cut ? 'its cut' : 'its source'} · ⌘-click: new tab`, onclick: open(p) }, `${p.side || p.label} (${p.title})`)]),
-    ' · ', h('a', { href: '#', title: 'Show the object: its sides, its place', onclick: e => { e.preventDefault(); objectDialog(o.uuid); } }, 'object'),
+    ' · ', h('a', { href: '#', title: 'Show all the sides of the object in the main view (⌘-click: in a new tab)', onclick: e => { e.preventDefault(); openLoc('object:' + o.uuid, e); } }, 'object'),
     selfRef ? [' · ', h('a', { href: '#', title: 'This part leaves the object (the others stay joined if they are two or more)', onclick: async e => { e.preventDefault(); await api.post('library/separate', { parts: [selfRef] }); status('Separated'); objectsChanged(); } }, 'separate')] : null);
 }
 // il pannello di un oggetto: titolo, i lati nell'ordine (lato, apri, separa), il posto
@@ -865,6 +870,47 @@ async function objectDialog(uuid) {
   const o = await api.get('library/object', { uuid }).catch(() => null);
   if (!o || o.error) return status('No such object any more');
   dialog(o.title || 'Object', null, h('div', { style: { width: '460px' } }, objectGroup(o)), [['Close', () => true, true]]);
+}
+// girare dai menu rapidi (clic destro su una miniatura): un taglio gira lui; una fonte gira i suoi tagli (e le loro
+// parti); un lavoro dietro le quinte, le miniature girano intanto
+async function turnRels(rels, deg) {
+  rels = rels.filter(Boolean);
+  if (!rels.length) return status('Nothing cut yet to turn: open the source and turn its parts');
+  const r = await api.post('jobs', { kind: 'rotate', rels, deg }).catch(e => ({ error: e.message }));
+  status(r.error || `Turning ${rels.length} cut(s) ${deg > 0 ? 'right' : 'left'}, losslessly, in the background`); pollJobs();
+}
+async function cutsOfSource(uuid) {
+  const d = await api.get('library/item', { uuid }).catch(() => null);
+  return (d?.assets || []).filter(a => a.role === 'cutout' && a.rel).map(a => a.rel);
+}
+async function turnSources(uuids, deg) { const rels = []; for (const u of uuids) rels.push(...await cutsOfSource(u)); return turnRels(rels, deg); }
+const turnItems = (fn) => [{ label: 'Turn left', do: () => fn(-90) }, { label: 'Turn right', do: () => fn(90) }];
+// la vista di un oggetto (fronte e retro, una doppia pagina, un disegno in due scansioni): tutti i lati nella cornice
+// principale, uno dopo l'altro (di base) o affiancati; un clic su un lato lo apre nell'editor
+const OBJ = { names: {}, o: null, mode: store('objmode') || 'seq' };
+async function openObject(uuid) { OBJ.uuid = uuid; await go('object', 'object:' + uuid); }
+async function renderObjectView() {
+  const main = $('#main'); main.innerHTML = '';
+  const uuid = OBJ.uuid, o = await api.get('library/object', { uuid }).catch(() => null);
+  if (S.view !== 'object' || OBJ.uuid !== uuid) return;
+  if (!o || o.error) { main.append(h('div', { class: 'empty', style: { padding: '24px' } }, 'This object is gone (separated, or in the Trash).')); return; }
+  OBJ.o = o; OBJ.names[uuid] = o.title || 'Object'; renderTabs(); renderSide();
+  const seg = (m, l, t) => h('div', { class: 'seg' + (OBJ.mode === m ? ' on' : ''), title: t, onclick: () => { OBJ.mode = m; store('objmode', m); renderObjectView(); } }, l);
+  main.append(addressBar(null, null, `Library · Cuts · ⧉ ${o.title || 'Object'} · ${o.n} sides`),
+    h('div', { class: 'libbar objbar' }, h('b', {}, '⧉ ' + (o.title || 'Object')), h('span', { class: 'muted' }, ` · ${o.n} sides · the same piece of paper`),
+      h('div', { class: 'segs libsegs' }, seg('seq', 'One after the other', 'Each side full width, one under the other'), seg('side', 'Side by side', 'All sides next to each other, the same height')),
+      h('div', { class: 'grow' }),
+      h('button', { class: 'btn small', onclick: () => { libMode('cutouts'); } }, 'Back to Cuts')));
+  const box = h('div', { class: 'objview ' + OBJ.mode });
+  for (const p of o.parts) {
+    const label = [p.side, p.label].filter(Boolean).join(' · ') || 'side';
+    box.append(h('figure', { class: 'objside', style: { borderTopColor: p.color || '#8a96a6' } },
+      p.cut?.rel ? h('img', { src: `/api/thumb?${qs({ rel: p.cut.rel, size: 1600 })}&v=${PREV_V}`, style: { background: bgCss() }, title: 'Click: open this side · ⌘-click: in a new tab',
+        onclick: e => openLoc('scan:' + p.cut.rel, e) })
+        : h('div', { class: 'objnone', title: 'Not cut yet: click to open its source', onclick: e => openRevealed(p.studio_rel, { id: p.studio_id }, e) }, 'not cut yet'),
+      h('figcaption', {}, h('b', {}, label), p.title ? h('span', { class: 'muted' }, ' · ' + p.title) : null)));
+  }
+  main.append(box);
 }
 // unire: le parti date (ogni riga: tenerla, il lato), il nome; parts: [{ref, label, title, rel, side}]
 function joinDialog(parts) {
@@ -1108,7 +1154,7 @@ function renderNavTree() {
 
 // ------------------------------------------------------------ viste
 async function go(view, loc) {
-  if (['jobs', 'scanners', 'scripts', 'addons', 'library', 'help'].includes(view)) remember(loc || 'view:' + view);
+  if (['jobs', 'scanners', 'scripts', 'addons', 'library', 'help', 'object'].includes(view)) remember(loc || 'view:' + view);
   if (S.view === 'editor' && view !== 'editor') leaveEditor();
   S.view = view;
   renderCmdbar(); renderNav(); renderNavbar();
@@ -1118,6 +1164,7 @@ async function go(view, loc) {
   if (view === 'scripts') renderScripts();
   if (view === 'addons') renderAddons();
   if (view === 'library') renderLibrary();
+  if (view === 'object') renderObjectView();
   if (view === 'help') renderHelp();
   renderSide();
 }
@@ -1205,7 +1252,7 @@ function remember(target) {
 async function goLoc(loc) {
   const [kind, ...rest] = loc.split(':'), arg = rest.join(':');
   S._navigating = true;
-  try { if (kind === 'dir') await openDir(arg); else if (kind === 'scan') await openScan(arg); else if (kind === 'series' || kind === 'place') await openLib(kind, arg); else if (arg === 'gallery') await openDir(S.dir || 'originals'); else await go(arg); }
+  try { if (kind === 'dir') await openDir(arg); else if (kind === 'scan') await openScan(arg); else if (kind === 'series' || kind === 'place') await openLib(kind, arg); else if (kind === 'object') await openObject(arg); else if (arg === 'gallery') await openDir(S.dir || 'originals'); else await go(arg); }
   finally { S._navigating = false; }
 }
 // ------------------------------------------------------------ schede (come IE7)
@@ -1217,6 +1264,7 @@ function tabLabel(loc) {
   const [kind, ...rest] = (loc || '').split(':'), arg = rest.join(':');
   if (kind === 'scan') return arg.split('/').pop();
   if (kind === 'dir') return TOP_NAMES[arg] || arg.split('/').pop();
+  if (kind === 'object') return '⧉ ' + (OBJ.names[arg] || 'Object');
   if (kind === 'series') return (LIB.seriesList || []).find(x => (x.uuid || 'none') === arg)?.name || 'No series';
   if (kind === 'place') return (LIB.places || []).find(p => p.uuid === arg)?.name || 'Place';
   return { jobs: 'Jobs', scanners: 'Scanners', scripts: 'Scripts', addons: 'Add-ons', gallery: 'Scans', library: 'Library', help: 'Help' }[arg] || arg || 'New tab';
@@ -1317,6 +1365,7 @@ async function openLoc(loc, e) {
   if (kind === 'scan') return openScan(arg);
   if (kind === 'dir') return openDir(arg);
   if (kind === 'series' || kind === 'place') return openLib(kind, arg);
+  if (kind === 'object') return openObject(arg);
   return go(arg);
 }
 function tabMenu(el, loc, here, more = []) { menu(el, [{ label: 'Open', do: here }, { label: 'Open in new tab', do: () => newTab(loc) }, ...more]); }
@@ -1427,7 +1476,10 @@ function renderGallery() {
     const el = h('div', { class: 'thumb' + (S.sel.has(it.rel) ? ' sel' : '') + (busy.has(it.rel) ? ' working' : ''), 'data-rel': it.rel, title: it.name,
       onclick: e => clickItem(e, it, idx, items), ondblclick: e => (e.metaKey ? newTab('scan:' + it.rel, e) : openScan(it.rel)),
       onauxclick: e => { if (e.button === 1) { e.preventDefault(); newTab('scan:' + it.rel, e); } },
-      oncontextmenu: e => { e.preventDefault(); tabMenu(e.currentTarget, 'scan:' + it.rel, () => openScan(it.rel), [refreshItem(e.currentTarget)]); } },
+      oncontextmenu: e => { e.preventDefault(); const el = e.currentTarget, rels = S.sel.has(it.rel) && S.sel.size > 1 ? [...S.sel] : [it.rel];
+        const turn = async deg => { const cuts = rels.filter(r => r.startsWith('cut/')), srcs = rels.filter(r => !r.startsWith('cut/'));
+          const items = srcs.length ? await libItemsFor(srcs) : []; const more = []; for (const x of items) more.push(...await cutsOfSource(x.uuid)); turnRels([...cuts, ...more], deg); };
+        tabMenu(el, 'scan:' + it.rel, () => openScan(it.rel), ['-', ...turnItems(turn), '-', refreshItem(el)]); } },
       h('div', { class: 'badges' }, badges),
       h('div', { class: 'pic' }, h('img', { src: `/api/thumb?${qs({ rel: it.rel, size: thumbPx() })}&m=${it.mtime}&v=${PREV_V}`, loading: 'lazy', draggable: 'false', style: /\.png$/i.test(it.name) ? { background: bgCss() } : null })),
       h('div', { class: 'cap' }, it.name));
@@ -1932,8 +1984,9 @@ async function saveTextFile() {
 function renderSide() {
   updateNavbar();
   const side = $('#side'); side.innerHTML = '';
-  side.style.display = $('#split2').style.display = ['gallery', 'editor', 'library'].includes(S.view) ? '' : 'none';
+  side.style.display = $('#split2').style.display = ['gallery', 'editor', 'library', 'object'].includes(S.view) ? '' : 'none';
   if (S.view === 'library') return sideLibrary(side);
+  if (S.view === 'object') return OBJ.o ? side.append(objectGroup(OBJ.o)) : null;
   if (S.view === 'gallery') return sideGallery(side);
   if (S.view === 'editor') return sideEditor(side);
 }
@@ -3315,6 +3368,10 @@ function batchActions(ctx) {
       do: () => exportMany(ed) },
     { label: 'Pass whole…', title: 'Each source becomes one part and one cut, whole: nothing is cut away (paper scanned at its own size); turned if you say so', disabled: !n,
       do: () => keepWhole(rels) },
+    { label: 'Turn their cuts left', title: 'Every cut of these sources (and its part) turns 90° left, losslessly, in the background', disabled: !n,
+      do: async () => turnSources((items.length ? items : await libItemsFor(rels)).map(x => x.uuid), -90) },
+    { label: 'Turn their cuts right', title: 'Every cut of these sources (and its part) turns 90° right, losslessly, in the background', disabled: !n,
+      do: async () => turnSources((items.length ? items : await libItemsFor(rels)).map(x => x.uuid), 90) },
     '-',
     { label: 'Read text…', title: 'Their cuts or the whole scans, with the reader you choose for this job', disabled: !n,
       do: () => readFromCtx(ctx) },
