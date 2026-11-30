@@ -35,15 +35,15 @@ for every scan that lands in a folder. Scan Studio is the window around it: you 
   scanned in two goes) are joined as one object, without copying anything. Among the cuts it is one tile;
   opened, its sides are shown one after the other or side by side.
 
-  ![Library › Cuts: each cut with its source; the front and back of a notebook page are one tile](docs/images/cuts.jpg)
+  ![Library › Cuts: each cut with its source; the front and back of the same drawing are one tile](docs/images/cuts.jpg)
 
-  ![An object: front and back of the same notebook page, side by side](docs/images/object.jpg)
+  ![An object: front and back of the same sheet, side by side; the face drawn on one side shows through on the other](docs/images/object.jpg)
 
 - **Text**: Apple Vision or a local model (GLM-OCR, Qwen3-VL, LightOnOCR) reads the parts; the text stays
   editable, with versions, and is written into each cut's metadata. The reader's whole output is kept, and
   the side-by-side view puts each line where it is on the page.
 
-  ![A poem read by Apple Vision: the page, the text placed side by side, and the editable text](docs/images/text.jpg)
+  ![A typewritten page (Olivetti Studio 44) read by Unlimited-OCR: the page, the text placed side by side, and the editable text](docs/images/text.jpg)
 
 - **Scanning**: scan areas, 48-bit colour, page-by-page sessions (Space or a timer) through SANE;
   each page is filed into the library at once.
