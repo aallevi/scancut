@@ -2,9 +2,9 @@
 
 <h1 align="center">scancut · Scan Studio</h1>
 
-<p align="center">Cuts scanned drawings out of flatbed scans, one transparent PNG per sheet, and gives you a window to check and fix every edge.<br><b>Beta 0.10</b> · macOS</p>
+<p align="center">Cuts scanned drawings out of flatbed scans, one transparent PNG per sheet, and gives you a window to check and fix every edge.<br><b>Beta 0.11</b> · macOS</p>
 
-![Scan Studio editor: seven notebook pages cut from one scan](docs/images/editor.png)
+![Scan Studio editor: two drawings on grid paper found on one scan, each outlined as its own part](docs/images/editor.jpg)
 
 <p align="center"><a href="https://github.com/aallevi/scancut/releases/download/v0.9.0-beta/scan-studio-reel.mp4">▶ One-minute video tour (MP4)</a></p>
 
@@ -23,17 +23,35 @@ for every scan that lands in a folder. Scan Studio is the window around it: you 
 - **Engines**: the classic lid-colour cut, Otsu threshold, exact paper formats from a corner,
   Apple Vision, Meta **SAM 3** (optional) and your own Python scripts.
 - **Library**: every scan, part, cut and text lives in one catalog (`Library.DocuLib`, SQLite) with
-  checksums, history and snapshots. Each part's characteristics are stored once: change the outline,
-  rotation, name or text anywhere and its cut and every view follow. **Move files in…** puts originals
-  and cuts inside the library as lossless JPEG XL (same pixels, checked; about 40% of a TIFF).
-- **Text**: Apple Vision or a local model (GLM-OCR, Qwen3-VL) reads the parts; the text stays editable,
-  with versions, and is written into each cut's metadata.
+  checksums, history and snapshots, browsed like Eagle: sources and cuts by series and place, no
+  folder tree. Each part's characteristics are stored once: change the outline, rotation, name or text
+  anywhere and its cut and every view follow. **Move files in…** puts originals and cuts inside the
+  library as lossless JPEG XL (same pixels, checked; about 40% of a TIFF). **To cut** lists the sources
+  still waiting, and ⌘J opens the next one.
+
+  ![Library › Sources: the scans of a few series, each with its cuts; the selected one on the right with its place, archive status and files](docs/images/library.jpg)
+
+- **Objects**: parts that are the same piece of paper (front and back, a double page, a drawing
+  scanned in two goes) are joined as one object, without copying anything. Among the cuts it is one tile;
+  opened, its sides are shown one after the other or side by side.
+
+  ![Library › Cuts: each cut with its source; the front and back of a notebook page are one tile](docs/images/cuts.jpg)
+
+  ![An object: front and back of the same notebook page, side by side](docs/images/object.jpg)
+
+- **Text**: Apple Vision or a local model (GLM-OCR, Qwen3-VL, LightOnOCR) reads the parts; the text stays
+  editable, with versions, and is written into each cut's metadata. The reader's whole output is kept, and
+  the side-by-side view puts each line where it is on the page.
+
+  ![A poem read by Apple Vision: the page, the text placed side by side, and the editable text](docs/images/text.jpg)
+
 - **Scanning**: scan areas, 48-bit colour, page-by-page sessions (Space or a timer) through SANE;
   each page is filed into the library at once.
 - **Cut**: PNG or lossless JPEG XL, 16-bit kept, true size (dpi) and colour profile carried over,
-  text in the metadata, lossless 90° rotation, multipage TIFF, optional Eagle import.
-
-![Cutouts](docs/images/cutouts.png)
+  text in the metadata, lossless 90° rotation (from any thumbnail's menu, in the background),
+  multipage TIFF or PDF, optional Eagle import.
+- **Batch**: detect, cut, read, turn or join many sources at once; jobs run in the background, the
+  thumbnail being worked on spins and the ones waiting show a clock.
 
 ## Install
 
@@ -64,7 +82,7 @@ request access on [huggingface.co/facebook/sam3](https://huggingface.co/facebook
 access is granted, paste a read token in Add-ons and download. You can also download `sam3.pt`
 yourself and leave it in `~/Downloads`; it is found there.
 
-![Add-ons](docs/images/addons.png)
+![Studio › Add-ons: optional tools, SAM 3 and background-removal models, each with its install line](docs/images/addons.jpg)
 
 ## Usage
 
@@ -89,7 +107,7 @@ The series is the file name without its final number: `sketchbook 12.png` goes t
 | O · G · C | cut view · loupe · compare engines |
 | ⌘Z · ⇧⌘Z · ⌘S · ⌘0 · ⌘1 | undo · redo · cut · fit · actual pixels |
 
-![Magic Wand](docs/images/magic-wand.png)
+![Magic Wand on pink paper: Add, Subtract or Intersect with a tolerance, the engines on the right](docs/images/magic-wand.jpg)
 
 From a terminal, without the window:
 
