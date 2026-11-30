@@ -80,7 +80,7 @@ are never written to (only cuts carry text).
 recognised under any name); no folder tree: sources and cuts by series and place, To check and Inbox the only folders
 left; a series is renamed (only the name: new scans still arrive in it) or moved to the Trash whole; the library's own
 settings (reader, what travels, Trash days, archive, cut format, journal, import folders) live in the library;
-"Show in the library" and every jump to a text light the target with a yellow glow until the next click. Objects are
+"Show in the library" and every jump to a text light the target in lemon yellow until the next click. Objects are
 found by the search box (name, sides, text on any side) and go to the archive as records of their own, the piece of
 paper its sides are "Part of".
 

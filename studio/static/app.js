@@ -1718,7 +1718,7 @@ function renderMirror() {
     const body = h('div', { class: 'mtext', style: { fontSize: fs + 'px', padding: pad + 'px' }, html: text ? markWords(mdToHtml(text, b, rot), S.find?.words) : `<p class="mnone">${text === '' ? (secondary ? 'no text found in this area' : 'read whole: no text found') : 'not read yet'}</p>` });
     const el = h('div', { class: 'mblock' + (secondary ? ' sec' : '') + (lit ? ' lit' : ''), title: onEdit ? 'Double-click to edit' : '',
       style: { left: b[0] + 'px', top: b[1] + 'px', width: w + 'px', height: hh + 'px', borderColor: col, background: col + (secondary ? '22' : '14'), borderWidth: Math.max(2, (secondary ? 0.3 : 0.4) * ppm) + 'px',
-        boxShadow: lit ? `0 0 0 ${0.6 * ppm}px rgba(230,170,0,.95), 0 0 ${4 * ppm}px ${1.5 * ppm}px rgba(255,196,0,.75)` : '' } },
+        boxShadow: lit ? `0 0 0 ${0.6 * ppm}px rgba(200,180,0,.95), inset 0 0 0 ${200 * ppm}px rgba(255,246,120,.22)` : '' } },
       h('div', { class: 'mtag', style: { background: col, fontSize: (secondary ? 2.2 : 2.6) * ppm + 'px' } }, title,
         onRemove ? h('span', { class: 'mx', title: 'Remove this area (kept in the history)', onclick: e => { e.stopPropagation(); onRemove(); } }, '✕') : null), body);
     if (onEdit) el.addEventListener('dblclick', e => {
@@ -2464,9 +2464,9 @@ function glowBox(c, b) {
   const x = x0 - p, y = y0 - p, w = x1 - x0 + 2 * p, hh = y1 - y0 + 2 * p, r = Math.max(4, Math.min(14, w / 4, hh / 4));
   c.save(); c.beginPath(); c.roundRect(x, y, w, hh, r);
   const g = c.createLinearGradient(0, y, 0, y + hh);
-  g.addColorStop(0, 'rgba(255,250,215,.30)'); g.addColorStop(.48, 'rgba(255,228,110,.20)'); g.addColorStop(.52, 'rgba(255,205,40,.13)'); g.addColorStop(1, 'rgba(255,232,130,.20)');
+  g.addColorStop(0, 'rgba(255,255,230,.30)'); g.addColorStop(.48, 'rgba(255,250,150,.20)'); g.addColorStop(.52, 'rgba(255,244,110,.14)'); g.addColorStop(1, 'rgba(255,250,170,.20)');
   c.fillStyle = g; c.fill();
-  c.shadowColor = 'rgba(255,190,0,.9)'; c.shadowBlur = 16; c.lineWidth = 2.5; c.strokeStyle = 'rgba(225,165,0,.95)'; c.stroke();
+  c.lineWidth = 2.5; c.strokeStyle = 'rgba(200,180,0,.95)'; c.stroke();
   c.shadowBlur = 0; c.lineWidth = 1; c.strokeStyle = 'rgba(255,255,255,.85)'; c.beginPath(); c.roundRect(x + 2, y + 2, w - 4, hh - 4, Math.max(0, r - 2)); c.stroke();
   c.restore();
 }
